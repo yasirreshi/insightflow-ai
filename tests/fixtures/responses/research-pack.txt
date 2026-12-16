@@ -1,0 +1,43 @@
+<<<IF:BEGIN job={{JOB}} task=research-pack>>>
+<<<IF:SECTION summary.thirty_second>>>
+The paper proposes routing tokens across small adapter experts to improve low-resource translation.
+<<<IF:SECTION summary.key_findings>>>
+- [S] Average BLEU improves over single adapters (p. 2).
+<<<IF:SECTION research.problem>>>
+[S] Low-resource translation with limited parallel data.
+<<<IF:SECTION research.motivation>>>
+[S] Full fine-tuning overfits; single adapters lack capacity.
+<<<IF:SECTION research.hypothesis>>>
+[S] Sparse routing over several adapters adds capacity without overfitting.
+<<<IF:SECTION research.novelty>>>
+[S] Top-2 routing over eight bottleneck adapters.
+<<<IF:SECTION research.related_work>>>
+[S] Adapters, mixture-of-experts, LoRA.
+<<<IF:SECTION research.methodology>>>
+[S] Eight adapters per layer, learned router, load-balancing loss.
+<<<IF:SECTION research.architecture>>>
+[S] Transformer with adapter experts per layer.
+<<<IF:SECTION research.dataset>>>
+[S] Six language pairs.
+<<<IF:SECTION research.setup>>>
+[S] Baselines: full fine-tuning, LoRA, single adapters.
+<<<IF:SECTION research.metrics>>>
+[S] BLEU.
+<<<IF:SECTION research.results>>>
+[S] Average BLEU gains over baselines.
+<<<IF:SECTION research.limitations>>>
+[S] Six pairs only; no non-Latin scripts.
+<<<IF:SECTION research.future>>>
+[I] Evaluate on more scripts.
+<<<IF:SECTION analysis.strengths>>>
+- [S] Parameter-efficient.
+<<<IF:SECTION analysis.weaknesses>>>
+- [I] Limited evaluation breadth.
+<<<IF:SECTION visual.methodology>>>
+```mermaid
+flowchart TB
+  A["Research question"] --> B["Adapters + router"]
+  B --> C["Six language pairs"]
+  C --> D["BLEU evaluation"]
+```
+<<<IF:END job={{JOB}}>>>

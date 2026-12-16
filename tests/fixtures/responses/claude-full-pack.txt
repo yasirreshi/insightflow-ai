@@ -1,0 +1,81 @@
+Here's the full pack in the requested format.
+
+**<<<IF:BEGIN job={{JOB}} task=full-pack>>>**
+
+**<<<IF:SECTION summary.thirty_second>>>**
+
+The authors replaced keyword search in their support portal with a RAG assistant. Over six months, retrieval accuracy and speed improved substantially, while answer quality held steady thanks to mandatory citations and a verification step.
+
+**<<<IF:SECTION summary.key_findings>>>**
+
+- [S] Top-3 retrieval accuracy: 61% → 87%.
+- [S] Median time to answer: 7.4 → 2.9 minutes.
+- [S] Wrong answers: 3.8% → 4.1% (not considered significant by the authors).
+- [I] Most of the improvement came from data operations rather than the model.
+
+**<<<IF:SECTION summary.takeaways>>>**
+
+- [S] Start with an evaluation set.
+- [S] Re-index on content change events.
+
+**<<<IF:SECTION analysis.strengths>>>**
+
+- [S] Transparent metrics and honest failure analysis.
+
+**<<<IF:SECTION analysis.weaknesses>>>**
+
+- [I] No statistical test for the error-rate change.
+
+**<<<IF:SECTION analysis.counterarguments>>>**
+
+- [I] Gains could partly reflect engineers getting used to the tool.
+
+**<<<IF:SECTION beyond.implications>>>**
+
+- [I] Verification layers may matter more than model upgrades for enterprise assistants.
+
+**<<<IF:SECTION linkedin.post>>>**
+
+Eighteen months of RAG in production, summed up in one line: "The model was the easiest part."
+
+A support team cut median time-to-answer from 7.4 to 2.9 minutes, and kept errors flat by forcing every answer to cite its sources.
+
+The unglamorous work (evaluation sets, fresh indexes, verification) is the real product.
+
+Source: Retrieval-Augmented Generation in Production: Lessons from 18 Months
+
+#RAG #AI
+
+**<<<IF:SECTION x.thread>>>**
+
+1/ "The model was the easiest part." Lessons from 18 months of RAG in production 🧵
+
+2/ Retrieval accuracy 61% → 87%. Time to answer 7.4 → 2.9 min.
+
+3/ Errors stayed flat because every answer had to cite passages and pass a verifier.
+
+4/ Source: Retrieval-Augmented Generation in Production (Example Engineering Journal)
+
+**<<<IF:SECTION visual.concept_map>>>**
+
+```mermaid
+flowchart LR
+  Q["User question"] --> R["Hybrid retrieval"]
+  R --> G["Generation"]
+  G --> V["Verification"]
+  V --> A["Cited answer"]
+```
+
+**<<<IF:SECTION visual.infographic_spec>>>**
+
+**Purpose:** Summarise the RAG rollout.
+**Audience:** Engineers.
+**Layout:** Vertical, three blocks.
+**Panels:** 1. Metrics 2. Pipeline 3. Lessons
+**Exact on-image text:** "61% → 87%"
+**Visual metaphor:** Funnel.
+**Style:** Minimal.
+**Colour palette:** #6366F1, #F97316
+**Aspect ratio:** 4:5
+
+**<<<IF:END job={{JOB}}>>>**

@@ -1,0 +1,249 @@
+# Testing
+
+This file covers how InsightFlow AI is tested, how to run the tests, which test covers each area the brief requires, the latest results, and what still has to be checked by hand.
+
+## Strategy
+
+There are three layers.
+
+1. **Unit tests (Vitest + jsdom + fake-indexeddb)** cover the pure logic in `src/core`:
+   - extraction and site adapters;
+   - PDF layout and text extraction (real PDF.js against fixture PDFs);
+   - segmentation;
+   - prompt construction and delimiter escaping;
+   - response parsing;
+   - Markdown sanitisation;
+   - social counting and thread splitting;
+   - the IndexedDB library, including backup and restore.
+2. **End-to-end tests (Playwright + Chromium)** load the built extension into a real browser profile and drive the side panel the way a person would. The side panel is opened either as a page in a tab or as the real Chrome side panel. Each run:
+   1. reads fixture pages;
+   2. builds prompts;
+   3. copies them to the real clipboard;
+   4. opens the provider tab;
+   5. imports recorded replies;
+   6. checks every output tab.
+
+   Two tests restart the browser, and one suite runs against the production build.
+3. **Static checks.** `tsc --noEmit` in strict mode, plus a scan of the production bundle for `eval`, `new Function` and remote code, and of its permissions.
+
+The tests never contact ChatGPT, Claude, LinkedIn, X or Reddit. Provider replies are recorded fixtures pasted into the import box. Two mechanisms block those sites:
+- Playwright routes;
+- a DNS block (`--host-resolver-rules`). Tabs opened by the extension bypass Playwright routes, so the DNS block is what stops them; the tests check where those tabs were sent without loading them.
+
+## How to run
+
+Requires Node 22.12+ or 24+. Development used Node 24.21 on Windows 11.
+
+```bash
+npm install
+npx playwright install chromium   # once, for the end-to-end tests
+
+npm run typecheck                 # tsc --noEmit (strict)
+npm test                          # unit tests (Vitest)
+npm run e2e                       # builds production + e2e variants, then runs Playwright
+npm run build                     # production build → .output/chrome-mv3
+npm run zip                       # store ZIP → .output/insightflow-ai-1.0.0-chrome.zip
+```
+
+Reports (written when the checks are run with their output saved to `reports/`; the folder is git-ignored, and the numbers are summarised under *Latest results* below):
+
+| File | Contents |
+|---|---|
+| `reports/typecheck.log` | `tsc` output and exit code |
+| `reports/unit.log`, `reports/unit-results.json` | Vitest run |
+| `reports/e2e-run.log`, `reports/e2e-results.json` | Playwright run |
+| `reports/e2e-html/` | Playwright HTML report (`npx playwright show-report reports/e2e-html`) |
+| `reports/build.log`, `reports/zip.log` | Production build and ZIP |
+| `reports/bundle-scan.log` | Bundle and manifest scan of `.output/chrome-mv3` |
+
+### Windows note
+
+Run unit tests with `npm test`, not `npx vitest`. If the working directory has a lowercase drive letter (`c:\…`, as VS Code-family terminals often give), Vitest loads its config twice and every file fails with `Cannot read properties of undefined (reading 'config')`. `scripts/vitest.mjs` upper-cases the drive letter before starting Vitest. Playwright is not affected.
+
+## End-to-end harness
+
+All of this lives in `e2e/harness.ts`.
+
+### Two builds
+
+`npm run e2e` builds two variants:
+
+- **Production build** (`.output/chrome-mv3`). It has no host permissions; a person grants access to a page with a toolbar click or a context-menu action (`activeTab`).
+- **E2E build** (`.output/chrome-mv3-e2e`, `wxt build --mode e2e`). It adds host permissions for `localhost`, `127.0.0.1` and the three social hosts only. Playwright cannot click the browser toolbar to grant `activeTab`, and these permissions stand in for that click.
+
+`production.spec.ts` loads the production build. It checks the manifest, and checks that a page *cannot* be read without a user gesture. It also runs the paste and PDF flows end to end.
+
+### Fixtures
+
+`e2e/server.mjs` serves:
+- `tests/fixtures/site` and `tests/fixtures/pdf` on `127.0.0.1:4517`;
+- the social fixtures, under their real-looking URLs (`www.linkedin.com/posts/…`, `x.com/…/status/…`, `www.reddit.com/r/…`), routed by Playwright so the site adapters match on the real hostnames.
+
+### Provider safety
+
+The browser starts with `--host-resolver-rules` mapping `chatgpt.com`, `chat.openai.com`, `claude.ai` and the social hosts to `~NOTFOUND`. Tabs that the extension opens bypass Playwright routes, so the DNS block is what stops them reaching the network. The opened URL is still checked, through the DevTools protocol (`Target.getTargets`).
+
+### API models (Session 2)
+
+The model APIs are never contacted by the tests either. `api.anthropic.com` and `generativelanguage.googleapis.com` are added to the DNS block, and `mockApis()` answers them with Playwright routes (CORS preflight included). The replies are generated by `tests/support/mockApi.ts` from the JSON schema in each request, in each vendor's real streaming format (Anthropic `message_start` … `message_stop` events; Gemini `streamGenerateContent?alt=sse` chunks with `usageMetadata`). So the official SDKs inside the extension parse them exactly as they would a live response. A test can ask for a broken reply, an HTTP error or a cut-off (`max_tokens`) reply.
+
+`e2e/api.spec.ts` (6 tests):
+- **Gemini Flash, full pack.** The key is entered in Settings (masked field). One click streams the reply into the live panel. The test checks: a single request to `…/models/gemini-3.6-flash:streamGenerateContent?alt=sse` (the default model), the `x-goog-api-key` header, `responseMimeType: application/json`, a wire schema whose `task` enum is `full-pack` and whose section keys include `x_thread`, and the article text in the request. In the panel it checks the Raw JSON view, "Valid JSON, matches the schema. Imported 11 sections.", the cost, and the imported cards (evidence badges, three thread posts, the rendered Mermaid diagram, the infographic brief).
+- **Claude Haiku, retry.** The first reply breaks two rules (two findings where five are required, an X post over 280). The test checks: exactly two requests; `anthropic-dangerous-direct-browser-access: true`, the key, `model`, `stream: true`, `output_config.effort: low` and a `json_schema` format; the retry's messages are `user, assistant, user`, with the bad reply as the assistant turn and both exact error lines in the last user turn; and the panel shows "after one retry", a pipeline row per attempt (the *Schema* step failed on the reply, all four steps passed on the retry), attempt 1 with its problems and the exact message sent back, and attempt 2 matching the schema.
+- **Model menu and "Test the retry".** `gemini-3.5-flash-lite` is picked from the Model menu and the *Test the retry* box is ticked. The test checks: two requests to `…/models/gemini-3.5-flash-lite:streamGenerateContent`; the panel notes that a section was removed from the first reply, lists the missing-key problem, and shows the retry message; the second request carries that exact error; the status reads "after one retry. Imported 3 sections."; the box is cleared afterwards, so the next run is a single valid request; and Settings shows the model picked from the menu.
+- **Two invalid replies.** Nine valid sections are kept, the two broken ones are not imported, and the status says so.
+- **Rejected key.** A 401 is reported as a key problem, the key is masked in the message, and no second request is sent.
+- **Keys and backups.** An exported backup contains the API job but neither key; *Delete everything* removes the keys from storage.
+
+Unit tests for Session 2 (`tests/unit/llm.test.ts`, 36 tests) cover the schema builder for every task and section shape, both wire schemas (only keywords each API accepts), the validator's messages (including X's weighted count and Mermaid rules), the partial-JSON parser, JSON → stored text, the runner's retry rules (retry once on invalid JSON, schema problems, cut-off and refusal; no retry on request errors; cancel; *Test the retry* changes only the first reply, and the retry carries the real error), both SDK clients against a local mock server (streamed text, usage, stop reasons, error mapping and key masking; a Gemini model that rejects the thinking level is asked again without it, other 400s are not; a 503 reads "the model is busy"), the JSON prompts, settings merging and the importer. `tests/unit/bench.test.ts` (10 tests) covers the benchmark's summary maths, which errors count as passing (rate limit, busy model, network error) and the five pauses, the RESULTS.md text (including the free-tier note, the mock banner, and runs the API refused reported apart from invalid replies), model ids → provider, per-model prices and names, the Model menu's choices, and the baseline task set.
+
+### Benchmark and demo
+
+`npm run bench -- --free-tier` (`bench/run.ts`) runs the baseline task set on two Gemini models (`gemini-3.6-flash`, `gemini-3.5-flash-lite`) with a real key and writes RESULTS.md; `npm run bench -- --mock` runs the same pipeline against the local stand-in (output `bench/results/mock-*`, git-ignored). `npm run demo:api` records the Session 2 video with live API calls; `DEMO_DRY_RUN=1 npm run demo:api` records a layout check with simulated answers into `test-results/s2-demo-dry-run/`.
+
+### Clipboard
+
+The prompt is copied to the real system clipboard and read back from another extension page. Windows returns CRLF line endings, so comparisons normalise them.
+
+### Real side panel
+
+`sidepanel.spec.ts` covers the real side panel, not just the panel page in a tab:
+1. A trusted Playwright click in an extension page calls `chrome.sidePanel.open({ windowId })`.
+2. The panel is reached over `--remote-debugging-port` and driven with trusted DevTools-protocol input (`Input.dispatchMouseEvent`, `Input.insertText`).
+3. The click on **Everything at once** therefore writes to the clipboard from inside the side panel under a genuine user gesture, and opens ChatGPT in the same step.
+
+The toolbar button and the context menu themselves cannot be clicked from automation. Instead the test writes the same `pendingCapture` record that `background.ts` writes after those actions. That record is then picked up by the real panel.
+
+### Restart
+
+`library.spec.ts` closes the browser and relaunches the same profile directory. It then checks the library and settings.
+
+### Screenshots
+
+Screenshots are written to `docs/screenshots/` as a by-product of the test runs; [docs/screenshots/README.md](docs/screenshots/README.md) explains each one. Only `window-composite.png`, which the README shows, is committed; `npm run e2e` recreates the rest.
+
+## Coverage of the 21 required areas
+
+| # | Area | Unit tests (`tests/unit/`) | End-to-end tests (`e2e/`) |
+|---|---|---|---|
+| 1 | Article extraction | `extraction.test.ts` › article extraction (title/authors/date, headings, tables, captions, references; nav/sidebar/footer dropped; hidden and off-screen text excluded) | `vertical-slice.spec.ts` (both providers), `sidepanel.spec.ts` |
+| 2 | Metadata | `extraction.test.ts` › metadata (JSON-LD, `citation_*`, malformed JSON-LD fallback, date normalisation, page type) | `sources.spec.ts` › research paper page offers the Research Pack |
+| 3 | Selection | `extraction.test.ts` › selection extraction (range only, structure kept, textarea, no-selection fallback) | `sources.spec.ts` › selected text only; › no selection falls back and says so; `sidepanel.spec.ts` › context-menu flow |
+| 4 | LinkedIn / X / Reddit, with fallback | `adapters.test.ts` (LinkedIn post and comments; X author thread vs replies; unknown X layout falls back with a warning; new and old Reddit) | `sources.spec.ts` › LinkedIn, X (incl. unknown layout), Reddit |
+| 5 | PDF extraction | `pdf.test.ts` (real PDF.js; scanned detection; cancel; non-PDF refused) | `pdf.spec.ts` (4 tests); `production.spec.ts` › PDF import with bundled worker, fonts, cMaps; `sources.spec.ts` › PDF in Chrome's viewer |
+| 6 | Two-column reading order | `layout.test.ts` (gutter, title → left → right, single-column, tables); `pdf.test.ts` › two-column paper in reading order with page numbers | `pdf.spec.ts` › two-column paper: reading order, `[[Page 2]]`, warning |
+| 7 | Long-document segmentation | `segment.test.ts` (heading/page boundaries, page ranges, cumulative token plan); `prompt.test.ts` › long documents; `pdf.test.ts` › long documents | `pdf.spec.ts` › long PDF in Parts mode: every part imported, synthesis prompt built from part summaries |
+| 8 | No silent truncation | `segment.test.ts` › never drops or truncates text; › splits one huge paragraph losslessly; `prompt.test.ts` › parts cover every character; › refuses an unusably small budget | `pdf.spec.ts` › every `MARK-<page>-<paragraph>` marker in `long.pdf` appears in some part prompt |
+| 9 | Prompt construction | `prompt.test.ts` (markers, Full Pack and Quick summary sections, untrusted-content rules, communication controls and My Voice, research/diagram/attach/refine/fix-up prompts, task coverage for all diagram, infographic, social, summary, analysis, explain, beyond and research sections) | `vertical-slice.spec.ts` (all 11 section markers and the untrusted wrapper in the copied prompt); `controls.spec.ts` › controls and My Voice in the prompt |
+| 10 | Delimiter escaping | `security.test.ts` › delimiter escaping (source cannot close the wrapper or forge markers; one real marker per section with hostile source; invisible tag characters and bidi overrides removed) | — |
+| 11 | Response parsing | `parser.test.ts` (ChatGPT- and Claude-style replies, preambles, bold-wrapped markers, Mermaid extraction, pasted-prompt warning, unclosed code block) | `vertical-slice.spec.ts` (11 sections routed to 5 tabs); `outputs.spec.ts` › Research Pack routing |
+| 12 | Missing / duplicate markers | `parser.test.ts` › duplicates kept separately; heading fallback; single-section mapping; unparseable reply kept; damaged markers; truncation and continuation | `outputs.spec.ts` › malformed marker fixed in raw reply and re-parsed; › no markers matched by headings with raw kept; › truncated → continuation |
+| 13 | Sanitisation | `markdown.test.ts` (raw HTML off, `javascript:`/`data:` links removed, no images, event handlers stripped); `security.test.ts` › injection heuristics; `extraction.test.ts` › hidden text excluded, AI-directed instructions flagged | `vertical-slice.spec.ts` (hidden passage excluded, suspicious passage flagged) |
+| 14 | Social counters | `social.test.ts` › X weighted counting (URL = 23, emoji = 2, CJK = 2), per-platform limits | `vertical-slice.spec.ts` (LinkedIn counter, every X post ≤ 280); `outputs.spec.ts` › over-long post re-split |
+| 15 | Thread splitting | `social.test.ts` › thread splitting (numbering styles, numbers in prose, sentence-boundary splits, re-split and renumber, numbering reserve, attribution placement) | `outputs.spec.ts` › re-split; `controls.spec.ts` › single post copy (`2/6 …`), numbering off; `vertical-slice.spec.ts` › Copy all |
+| 16 | Local storage | `library.test.ts` › local library (documents, saved, tags, duplicates, imports, versions, partial jobs, refine routing, job-id matching, source versions, search, delete) | `library.spec.ts`; `controls.spec.ts` › re-capturing reopens the stored copy with its outputs |
+| 17 | Backup / restore | `library.test.ts` › backup and restore (round-trip into an empty profile, merge vs replace, invalid file rejected, Markdown export) | `library.spec.ts` › backup → wipe (0 documents) → merge restore (2 documents, 11 outputs) |
+| 18 | Clipboard hand-off | — | `vertical-slice.spec.ts` (prompt read back from the system clipboard); `sidepanel.spec.ts` (trusted click inside the real side panel); `controls.spec.ts` › Copy prompt and Copy & open again; `production.spec.ts` |
+| 19 | ChatGPT tab opening | `settings.test.ts` › official start pages, no prefill parameters | `vertical-slice.spec.ts` (ChatGPT) and `controls.spec.ts`, `sidepanel.spec.ts`, `production.spec.ts`: a tab opens at `https://chatgpt.com/` |
+| 20 | Claude tab opening | `settings.test.ts` › official start pages, no prefill parameters | `vertical-slice.spec.ts` (Claude): a tab opens at `https://claude.ai/`; reply imported by pressing Ctrl+V anywhere in the panel |
+| 21 | Persistence after browser restart | `library.test.ts` › persists across database connections | `library.spec.ts` › browser closed and relaunched on the same profile: document, outputs, tags and default provider restored |
+
+### Other end-to-end checks
+
+**The simplified flow** (DECISIONS D-25):
+- one click on a goal copies the prompt and opens the provider: `vertical-slice.spec.ts`, `production.spec.ts`, and `sidepanel.spec.ts` with a trusted click in the real side panel;
+- the guide reports "Prompt copied and ChatGPT opened"; same-chat refine copies without opening a tab and says to go back to the chat; its **Open ChatGPT** button opens one: `outputs.spec.ts`;
+- Ctrl+V with no text field focused imports an answer (`vertical-slice.spec.ts`, Claude); text without markers is put in the box and not imported (`controls.spec.ts`);
+- after import the results are in view and only tabs with results are shown (`vertical-slice.spec.ts`); a fresh copy shows only the source text tab (`controls.spec.ts`);
+- dialogs keep focus where the user put it after re-rendering (`controls.spec.ts`).
+
+**Second usability pass** (DECISIONS D-26, `controls.spec.ts` unless noted):
+- a click on the dimmed area around the guide leaves it open;
+- with two requests going, an answer pasted while the other request's guide is open is imported into its own request, and the toast says which; the other request keeps waiting;
+- a waiting card's **Paste answer** reopens the guide with the paste box focused;
+- the "N to check" pill selects the source text and brings its warnings into view;
+- after reopening a document with results at 380 × 800 px, the compact choices ("Do more with it") leave the first result card on screen, and *Past requests* is below the results;
+- the size limits are reached through Settings → *Advanced* (`pdf.spec.ts`);
+- choosing a new source closes the *New source* drawer;
+- in dark mode, hovered buttons (*Everything at once*, the "N to check" pill) keep text contrast above 4.5:1. This test fails without the fix.
+
+**Demo recording** (`npm run demo`, not part of `npm run e2e`): `demo/record-demo.spec.ts` drives the e2e build through the demo storyboard and stops if any step fails, then renders and encodes `docs/demo/insightflow-ai-demo.mp4`.
+
+**Panel controls** (`controls.spec.ts`):
+- the options button picks another LinkedIn format, and running it copies and opens in one step;
+- **Save as default** survives a reload;
+- **Discard job** works;
+- the source can be edited and reverted;
+- diagrams have a full-size toggle and a code copy button.
+
+**Outputs** (`outputs.spec.ts`):
+- Refine works in the same chat and in a new chat;
+- a broken Mermaid diagram leads to a fix-up prompt, and the fixed diagram exports as SVG and PNG;
+- a reply pasted in the general box is matched to its job by the job ID.
+
+**Sources and errors** (`sources.spec.ts`):
+- `chrome://` pages give a clear error;
+- a page that changed since capture shows a banner.
+
+**Layout** (`screenshots.spec.ts`): there is no horizontal overflow at widths of 320, 360, 400 and 600 px, in both light and dark mode, for the start screen and the Summary, X and Visuals results.
+
+## Latest results
+
+Run on 2026-12-16 (Session 2) on Windows 11 Pro with Node 24.21.0, Playwright 1.65.2 and its bundled headless Chromium (`channel: 'chromium'`).
+
+| Check | Result |
+|---|---|
+| `npm run typecheck` | exit 0, no errors |
+| `npm test` | **157 passed** (157) in 15 files, exit 0 (Session 1: 111; Session 2 adds `llm.test.ts` and `bench.test.ts`) |
+| `npm run e2e` | **56 passed** in 3.4 min, exit 0; JSON stats: expected 56, unexpected 0, flaky 0, skipped 0 |
+| `npm run build` | exit 0; `.output/chrome-mv3`, 277 files, 10.82 MB |
+| `npm run zip` | exit 0; `.output/insightflow-ai-1.0.0-chrome.zip`, 4,089,990 bytes, no `host_permissions` key, PDF.js worker included |
+| `npm run bench -- --free-tier` (live, 16 Dec 2026) | exit 0; RESULTS.md. Gemini 3.6 Flash 10/10 (median latency 56.9 s, most of it waiting for the first token on the free tier). Gemini 3.5 Flash-Lite 9/10 (median 5.2 s): the 9 runs that got a reply all succeeded; 1 got no reply (503 "high demand" after five pauses). No retries were needed: every reply that arrived matched the schema the first time |
+| `DEMO_FIRST_MODEL=gemini-3.5-flash-lite DEMO_SECOND_MODEL=gemini-3.8-flash npm run demo:api` (live, 16 Dec 2026) | exit 0; `docs/demo/s2-api-demo.mp4`, 2:36, 8 chapters (each ≥ 10 s); three live runs, all valid: Quick summary on Gemini 3.5 Flash-Lite, the retry scene on Flash-Lite (valid after one retry), Quick summary on Gemini 3.8 Flash. 7 requests were refused as busy (503) and started again. Gemini 3.6 Flash was not used because the benchmark had used up its free daily quota |
+| `npm run bench -- --mock`, `DEMO_DRY_RUN=1 npm run demo:api` | pipeline and layout checks against the stand-in API; not results |
+| Bundle scan (`node scripts/scan-bundle.mjs`, `reports/bundle-scan.log`) | `eval(`: 0 · `new Function(`: 0 · remote `<script src>`: 0 · remote `importScripts`: 0 · content scripts: none · CSP: MV3 default |
+| Manifest | permissions `activeTab, scripting, sidePanel, storage, contextMenus, unlimitedStorage`; `host_permissions` empty; optional host permissions `https://*/*, http://*/*`, requested per site at run time |
+
+End-to-end tests per file:
+
+| File | Tests |
+|---|---|
+| `vertical-slice.spec.ts` | 2 |
+| `sources.spec.ts` | 11 |
+| `outputs.spec.ts` | 8 |
+| `pdf.spec.ts` | 4 |
+| `library.spec.ts` | 1 |
+| `sidepanel.spec.ts` | 2 |
+| `controls.spec.ts` | 9 |
+| `api.spec.ts` (Session 2) | 6 |
+| `production.spec.ts` | 4 |
+| `screenshots.spec.ts` | 9 |
+| **Total** | **56** |
+
+## What the fixtures are
+
+All test inputs are synthetic and live in `tests/fixtures/`:
+
+- **Web pages (`site/`).** An article with hidden and injected passages, a scholarly HTML paper, a short paywalled page, and LinkedIn-, X- and Reddit-style pages. The social pages copy the *structure* the adapters expect. They were written for the tests, not saved from the real sites, and the real sites change their markup often.
+- **PDFs (`pdf/`).** A two-column paper, a long document with a `MARK-<page>-<paragraph>` marker at the end of every paragraph (generated by `scripts/make-fixtures.mjs`), and an image-only scan.
+- **Provider replies (`responses/`).** Hand-written replies in the shapes ChatGPT and Claude produce: a Full Pack from each, plus Research Pack, part, truncated, continuation and no-marker replies. They are not captured from live sessions, because the brief rules out automating or scraping the provider sites.
+
+Passing tests therefore show that the extension handles these shapes. They do not show that today's live pages and today's model replies look like this. See [LIMITATIONS.md](LIMITATIONS.md).
+
+## Manual tests still required
+
+None of these can be done by automation without breaking the brief's rules (live provider sites) or without a person present (toolbar, permission prompts).
+
+1. **Live providers.** Run *Everything at once* (the Full Pack prompt) and *Quick summary*, paste each into a signed-in ChatGPT chat and into a signed-in Claude chat, then import the real replies. Check that the markers come back intact and every tab fills. Repeat with a long document in Parts mode, and with Attach mode for a PDF.
+2. **Real triggers in the production build.** Install `.output/chrome-mv3` unpacked in Google Chrome, then check:
+   - the toolbar button;
+   - `Alt+Shift+I`;
+   - the **Analyse this page with InsightFlow** and **Analyse selected text with InsightFlow** context-menu items;
+
+   Each should open the panel and read the page through the `activeTab` grant.
+3. **Optional site access.** For an online PDF open in Chrome's viewer, click **Read this PDF**. The Chrome permission prompt should appear, reading should work after it is accepted, and **Revoke** in Settings should remove access.
+4. **Real-world pages.** News and blog articles, current LinkedIn, X and Reddit pages, arXiv and publisher PDFs, a genuinely scanned PDF, and very large PDFs (500+ pages).
+5. **Accessibility.** Screen reader (NVDA or VoiceOver), keyboard-only use, and 200 % zoom.
+6. **Other platforms.** Google Chrome stable on macOS and Linux, and Microsoft Edge. All automated runs used Playwright's Chromium on Windows 11.
+7. **Long-term storage.** Behaviour near storage quota, and a backup and restore of a large library.
+8. **Live API models (Session 2).** With a Gemini key in `.env.local`: run `npm run bench -- --free-tier` (two Gemini models, the ten baseline tasks → RESULTS.md) and `npm run demo:api` (the video, with live calls). In the installed extension, add the key in Settings and run *Everything at once* and *X thread* on `gemini-3.6-flash`, then pick `gemini-3.5-flash-lite` in the panel's Model menu and run them again; tick *Test the retry* once and check that the retry runs; check the stream, the pipeline row, the validation line, the model name in the live panel and the request card, the cost, and that *Cancel* stops a run. With an Anthropic key, repeat on Claude Haiku. The automated tests use a stand-in API (above) and cannot show how the live models behave.

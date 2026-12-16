@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Is Rust worth it for small backend services? : r/programming</title></head>
+<body>
+<shreddit-post post-title="Is Rust worth it for small backend services?" author="quietcompiler" created-timestamp="2026-01-22T10:15:00.000+0000">
+ <div slot="text-body"><p>We run about a dozen small HTTP services in Python. A colleague wants to rewrite two of them in Rust for performance. Latency is fine today; the real pain is memory usage on our smallest instances.</p><p>Has anyone made this switch for small services? Was it worth the hiring and onboarding cost?</p></div>
+</shreddit-post>
+<shreddit-comment author="ferris_fan" depth="0"><div slot="comment"><p>We did it for one service. Memory went from ~300 MB to ~20 MB. Onboarding took a new hire about a month to be productive.</p></div>
+ <shreddit-comment author="pragmatic_ops" depth="1"><div slot="comment"><p>Before rewriting, profile the Python service. We found one cache that was 80% of memory.</p></div></shreddit-comment>
+</shreddit-comment>
+</body></html>

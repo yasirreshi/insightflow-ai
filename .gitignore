@@ -1,0 +1,30 @@
+# Dependencies and build output: `npm install`, `npm run build` / `npm run build:e2e` / `npm run zip` recreate them.
+node_modules
+.output
+.wxt
+public/pdfjs
+
+# API keys (benchmark, demo recording): never commit them.
+.env.local
+.env
+
+# Test and check output: recreated by `npm test`, `npm run e2e` and the commands in TESTING.md.
+test-results
+playwright-report
+reports/
+*.log
+
+# Benchmark: keep only the run that RESULTS.md was built from (its file name is at the end of RESULTS.md).
+bench/results/*
+!bench/results/2026-12-16T15-23-33-799Z.json
+
+# Screenshots are written by the e2e tests; keep the one the README shows, and the index.
+docs/screenshots/**
+!docs/screenshots/README.md
+!docs/screenshots/window-composite.png
+
+# Demo videos and their generated files (`npm run demo`, `npm run demo:api`): the videos go to YouTube.
+# Keep the instructions and the YouTube title and description.
+docs/demo/*
+!docs/demo/README.md
+!docs/demo/s2-youtube.md

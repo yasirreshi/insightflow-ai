@@ -1,0 +1,6 @@
+<<<IF:BEGIN job={{JOB}} task=part>>>
+<<<IF:SECTION part.summary>>>
+[S] Summary of part {{PART}}.
+<<<IF:SECTION part.findings>>>
+- [S] Key point from part {{PART}}.
+<<<IF:END job={{JOB}}>>>

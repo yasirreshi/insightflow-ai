@@ -1,0 +1,5 @@
+<<<IF:BEGIN job={{JOB}} task=summarise>>>
+<<<IF:SECTION summary.thirty_second>>>
+A short summary.
+<<<IF:SECTION summary.executive>>>
+The executive summary starts here and then the reply stops mid-sent

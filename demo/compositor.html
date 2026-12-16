@@ -1,0 +1,527 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>InsightFlow demo compositor</title>
+<style>
+  html, body { margin: 0; background: #0f172a; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script>
+/*
+ * Renders the demo video frame by frame from screenshots and a timeline (see record-demo.spec.ts).
+ * Frames are computed from the time alone, so the output is exact and repeatable — nothing is
+ * recorded in real time.
+ */
+const W = 1920, H = 1080;
+const L = {
+  win: { x: 60, y: 24, w: 1800, h: 920 },
+  bar: 40,
+  art: { x: 60, y: 64, w: 1240, h: 880 },
+  panel: { x: 1300, y: 64, w: 560, h: 880 },
+};
+const FADE = 0.45;
+const FONT = '"Segoe UI", system-ui, -apple-system, sans-serif';
+const INDIGO = '#4f46e5';
+
+const canvas = document.getElementById('c');
+const g = canvas.getContext('2d');
+const scratch = [document.createElement('canvas'), document.createElement('canvas')];
+for (const s of scratch) { s.width = W; s.height = H; }
+
+const imgs = {};
+let T = null;
+let pageTitle = '';
+
+window.loadImages = async (map) => {
+  for (const [k, url] of Object.entries(map)) {
+    const im = new Image();
+    im.src = url;
+    await im.decode();
+    imgs[k] = im;
+  }
+  return Object.keys(imgs).length;
+};
+
+window.setTimeline = (segments, title) => {
+  pageTitle = title;
+  let t = 0;
+  for (const s of segments) { s.start = t; t += s.dur; }
+  T = { segments, total: t };
+  buildCursor();
+  return t;
+};
+
+/* ---------- helpers ---------- */
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const lerp = (a, b, k) => a + (b - a) * k;
+
+function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+
+function wrap(ctx, text, maxW) {
+  const words = text.split(' ');
+  const lines = [];
+  let line = '';
+  for (const w of words) {
+    const test = line ? line + ' ' + w : w;
+    if (ctx.measureText(test).width > maxW && line) { lines.push(line); line = w; } else line = test;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+function ellipsis(ctx, text, maxW) {
+  if (ctx.measureText(text).width <= maxW) return text;
+  let t = text;
+  while (t.length && ctx.measureText(t + '…').width > maxW) t = t.slice(0, -1);
+  return t + '…';
+}
+
+/* ---------- cursor track ---------- */
+let cursorKeys = [];
+let clicks = [];
+function buildCursor() {
+  cursorKeys = [];
+  clicks = [];
+  let pos = { x: L.panel.x + L.panel.w / 2, y: 560 };
+  for (const s of T.segments) {
+    if (s.kind !== 'app') continue;
+    const target = s.click || s.hover;
+    if (!target) continue;
+    const end = s.start + s.dur;
+    const moveDur = Math.min(1.0, s.dur * 0.35);
+    const t1 = end - 0.45;
+    const t0 = t1 - moveDur;
+    cursorKeys.push({ t0, t1, from: pos, to: target });
+    if (s.click) clicks.push({ t: end - 0.3, x: target.x, y: target.y });
+    pos = target;
+  }
+}
+
+function cursorAt(t) {
+  let pos = { x: L.panel.x + L.panel.w / 2, y: 560 };
+  for (const k of cursorKeys) {
+    if (t < k.t0) return k.from;
+    if (t <= k.t1) { const e = ease((t - k.t0) / (k.t1 - k.t0)); return { x: lerp(k.from.x, k.to.x, e), y: lerp(k.from.y, k.to.y, e) }; }
+    pos = k.to;
+  }
+  return pos;
+}
+
+function drawCursor(ctx, t, alpha) {
+  if (alpha <= 0) return;
+  const p = cursorAt(t);
+  // Click ripples.
+  for (const c of clicks) {
+    const d = t - c.t;
+    if (d < 0 || d > 0.6) continue;
+    const k = d / 0.6;
+    ctx.save();
+    ctx.globalAlpha = alpha * (1 - k) * 0.55;
+    ctx.fillStyle = INDIGO;
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, 10 + 34 * ease(k), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  const pressed = clicks.some((c) => t >= c.t - 0.08 && t <= c.t + 0.12);
+  const s = pressed ? 0.86 : 1;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(p.x, p.y);
+  ctx.scale(1.35 * s, 1.35 * s);
+  ctx.shadowColor = 'rgba(0,0,0,.35)';
+  ctx.shadowBlur = 6;
+  ctx.shadowOffsetY = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(0, 22);
+  ctx.lineTo(5.5, 16.5);
+  ctx.lineTo(9.5, 25.5);
+  ctx.lineTo(13, 24);
+  ctx.lineTo(9, 15.5);
+  ctx.lineTo(16.5, 15.5);
+  ctx.closePath();
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.lineWidth = 1.4;
+  ctx.strokeStyle = '#111827';
+  ctx.stroke();
+  ctx.restore();
+}
+
+/* ---------- scenes ---------- */
+function background(ctx) {
+  const grd = ctx.createLinearGradient(0, 0, W, H);
+  grd.addColorStop(0, '#eef2ff');
+  grd.addColorStop(1, '#f5f3ff');
+  ctx.fillStyle = grd;
+  ctx.fillRect(0, 0, W, H);
+}
+
+function windowFrame(ctx) {
+  const { x, y, w, h } = L.win;
+  ctx.save();
+  ctx.shadowColor = 'rgba(30, 27, 75, .22)';
+  ctx.shadowBlur = 48;
+  ctx.shadowOffsetY = 16;
+  rr(ctx, x, y, w, h, 14);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.restore();
+  // Top bar.
+  ctx.save();
+  rr(ctx, x, y, w, h, 14);
+  ctx.clip();
+  ctx.fillStyle = '#e8edf5';
+  ctx.fillRect(x, y, w, L.bar);
+  const dots = ['#f87171', '#fbbf24', '#34d399'];
+  dots.forEach((c, i) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x + 22 + i * 20, y + 20, 6, 0, Math.PI * 2); ctx.fill(); });
+  rr(ctx, x + 92, y + 7, 460, 33, [9, 9, 0, 0]);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.fillStyle = '#334155';
+  ctx.font = `500 14px ${FONT}`;
+  ctx.textBaseline = 'middle';
+  ctx.fillText(ellipsis(ctx, pageTitle, 420), x + 110, y + 24);
+  ctx.fillStyle = '#64748b';
+  ctx.font = `600 13px ${FONT}`;
+  ctx.fillText('Side panel', L.panel.x + 16, y + 21);
+  ctx.restore();
+}
+
+function contentClip(ctx) {
+  const { x, y, w, h } = L.win;
+  rr(ctx, x, y + L.bar, w, h - L.bar, [0, 0, 14, 14]);
+  ctx.clip();
+}
+
+function drawImage(ctx, key, r) {
+  const im = imgs[key];
+  if (im) ctx.drawImage(im, r.x, r.y, r.w, r.h);
+}
+
+function card(ctx, cx, cy, w, h) {
+  ctx.save();
+  ctx.shadowColor = 'rgba(15,23,42,.12)';
+  ctx.shadowBlur = 30;
+  ctx.shadowOffsetY = 8;
+  rr(ctx, cx - w / 2, cy - h / 2, w, h, 18);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.restore();
+  rr(ctx, cx - w / 2, cy - h / 2, w, h, 18);
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
+function stepRow(ctx, n, text, x, y, maxW) {
+  ctx.fillStyle = INDIGO;
+  ctx.beginPath();
+  ctx.arc(x + 15, y, 15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.font = `700 15px ${FONT}`;
+  ctx.textAlign = 'center';
+  ctx.fillText(String(n), x + 15, y + 1);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#1e293b';
+  ctx.font = `500 21px ${FONT}`;
+  ctx.fillText(ellipsis(ctx, text, maxW), x + 46, y + 1);
+}
+
+function leftCard(ctx, key) {
+  const r = L.art;
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(r.x, r.y, r.w, r.h);
+  const cx = r.x + r.w / 2, cy = r.y + r.h / 2 - 10;
+  ctx.textBaseline = 'middle';
+  if (key === 'card:provider') {
+    const w = 760, h = 430;
+    card(ctx, cx, cy, w, h);
+    const x0 = cx - w / 2 + 48;
+    let y = cy - h / 2 + 62;
+    ctx.fillStyle = '#10b981';
+    ctx.beginPath(); ctx.arc(x0 + 8, y, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    ctx.font = `700 26px ${FONT}`;
+    ctx.fillText('Your ChatGPT tab', x0 + 28, y);
+    y += 36;
+    ctx.fillStyle = '#64748b';
+    ctx.font = `400 18px ${FONT}`;
+    ctx.fillText('chatgpt.com, signed in with your own account', x0 + 28, y);
+    y += 66;
+    stepRow(ctx, 1, 'Click the message box, press Ctrl+V, then Enter', x0, y, w - 140); y += 58;
+    stepRow(ctx, 2, 'Wait until the answer is complete', x0, y, w - 140); y += 58;
+    stepRow(ctx, 3, 'Click ChatGPT’s Copy button under the answer', x0, y, w - 140); y += 70;
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.beginPath(); ctx.moveTo(x0, y - 18); ctx.lineTo(cx + w / 2 - 48, y - 18); ctx.stroke();
+    ctx.fillStyle = '#475569';
+    ctx.font = `400 16px ${FONT}`;
+    ctx.fillText('You do these steps yourself: InsightFlow never logs in, reads or types on ChatGPT.', x0, y + 4);
+    ctx.fillText('In this demo, a recorded sample answer stands in for ChatGPT’s reply.', x0, y + 30);
+  } else if (key === 'card:pdf') {
+    const w = 700, h = 360;
+    card(ctx, cx, cy, w, h);
+    // Document icon.
+    const ix = cx - w / 2 + 64, iy = cy - 70;
+    ctx.fillStyle = '#eef2ff';
+    ctx.beginPath(); ctx.moveTo(ix, iy); ctx.lineTo(ix + 70, iy); ctx.lineTo(ix + 100, iy + 30); ctx.lineTo(ix + 100, iy + 130); ctx.lineTo(ix, iy + 130); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = INDIGO; ctx.lineWidth = 3; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ix + 70, iy); ctx.lineTo(ix + 70, iy + 30); ctx.lineTo(ix + 100, iy + 30); ctx.stroke();
+    ctx.fillStyle = INDIGO; ctx.font = `800 20px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('PDF', ix + 50, iy + 88); ctx.textAlign = 'left';
+    const tx = ix + 140;
+    ctx.fillStyle = '#0f172a'; ctx.font = `700 26px ${FONT}`; ctx.fillText('paper-2col.pdf', tx, cy - 40);
+    ctx.fillStyle = '#475569'; ctx.font = `400 19px ${FONT}`;
+    ctx.fillText('A two-column research paper,', tx, cy + 4);
+    ctx.fillText('opened with “Import PDF” from your computer.', tx, cy + 34);
+  }
+}
+
+function caption(ctx, s, alpha) {
+  if (!s.caption || alpha <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.font = `600 29px ${FONT}`;
+  let lines = wrap(ctx, s.caption, 1560);
+  let size = 29;
+  if (lines.length > 1) { size = 25; ctx.font = `600 ${size}px ${FONT}`; lines = wrap(ctx, s.caption, 1600); }
+  const lh = size * 1.32;
+  const textW = Math.max(...lines.map((l) => ctx.measureText(l).width));
+  const boxW = textW + 64, boxH = lines.length * lh + 30;
+  const bx = (W - boxW) / 2, by = 1070 - boxH;
+  ctx.shadowColor = 'rgba(15,23,42,.18)';
+  ctx.shadowBlur = 24;
+  ctx.shadowOffsetY = 6;
+  rr(ctx, bx, by, boxW, boxH, 16);
+  ctx.fillStyle = 'rgba(15, 23, 42, .92)';
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.fillStyle = '#ffffff';
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'center';
+  lines.forEach((l, i) => ctx.fillText(l, W / 2, by + 15 + lh * (i + 0.5)));
+  ctx.restore();
+}
+
+function highlight(ctx, s, t) {
+  if (!s.highlight) return;
+  const local = t - s.start;
+  const a = clamp((local - 0.5) / 0.35) * clamp((s.dur - local - 0.15) / 0.3);
+  if (a <= 0) return;
+  const b = s.highlight;
+  ctx.save();
+  ctx.globalAlpha = a;
+  ctx.shadowColor = 'rgba(79, 70, 229, .55)';
+  ctx.shadowBlur = 18;
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = INDIGO;
+  rr(ctx, b.x - 6, b.y - 6, b.w + 12, b.h + 12, 14);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function keycaps(ctx, s, t) {
+  if (!s.keys) return;
+  const local = t - s.start;
+  const a = clamp((local - 0.3) / 0.3) * clamp((s.dur - local) / 0.25);
+  if (a <= 0) return;
+  const pressT = s.dur - 0.3;
+  const pressed = local >= pressT - 0.1 && local <= pressT + 0.15;
+  ctx.save();
+  ctx.globalAlpha = a;
+  ctx.font = `700 34px ${FONT}`;
+  const parts = [];
+  s.keys.forEach((k, i) => { if (i) parts.push({ plus: true }); parts.push({ k, w: Math.max(84, ctx.measureText(k).width + 48) }); });
+  const total = parts.reduce((n, p) => n + (p.plus ? 44 : p.w), 0);
+  let x = L.panel.x + L.panel.w / 2 - total / 2;
+  const y = L.panel.y + L.panel.h - 210;
+  for (const p of parts) {
+    if (p.plus) {
+      ctx.fillStyle = '#334155'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('+', x + 22, y + 40); x += 44; continue;
+    }
+    const dy = pressed ? 5 : 0;
+    rr(ctx, x, y + 8, p.w, 72, 14); ctx.fillStyle = '#94a3b8'; ctx.fill();
+    rr(ctx, x, y + dy, p.w, 72, 14); ctx.fillStyle = '#ffffff'; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = '#cbd5e1'; ctx.stroke();
+    ctx.fillStyle = '#0f172a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(p.k, x + p.w / 2, y + dy + 37);
+    x += p.w;
+  }
+  ctx.restore();
+}
+
+function titleScene(ctx, s, t) {
+  ctx.save();
+  const grd = ctx.createLinearGradient(0, 0, W, H);
+  grd.addColorStop(0, '#4338ca');
+  grd.addColorStop(1, '#7c3aed');
+  ctx.fillStyle = grd;
+  ctx.fillRect(0, 0, W, H);
+  // Soft circles.
+  ctx.fillStyle = 'rgba(255,255,255,.06)';
+  ctx.beginPath(); ctx.arc(1650, 160, 360, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(220, 980, 300, 0, Math.PI * 2); ctx.fill();
+  const local = t - s.start;
+  const a1 = ease(clamp(local / 0.8));
+  const a2 = ease(clamp((local - 0.5) / 0.8));
+  const a3 = ease(clamp((local - 1.0) / 0.8));
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const cy = s.kind === 'end' ? 330 : 420;
+  if (imgs.icon) {
+    ctx.globalAlpha = a1;
+    ctx.drawImage(imgs.icon, W / 2 - 64, cy - 210 + (1 - a1) * 20, 128, 128);
+  }
+  ctx.globalAlpha = a1;
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `800 96px ${FONT}`;
+  ctx.fillText('InsightFlow AI', W / 2, cy + (1 - a1) * 20);
+  ctx.globalAlpha = a2;
+  ctx.font = `600 42px ${FONT}`;
+  ctx.fillStyle = '#e0e7ff';
+  ctx.fillText(s.subtitle, W / 2, cy + 92 + (1 - a2) * 16);
+  ctx.globalAlpha = a3;
+  if (s.kind === 'title') {
+    ctx.font = `400 28px ${FONT}`;
+    ctx.fillStyle = '#c7d2fe';
+    for (const [i, line] of s.lines.entries()) ctx.fillText(line, W / 2, cy + 176 + i * 42);
+  } else {
+    ctx.font = `500 30px ${FONT}`;
+    ctx.textAlign = 'left';
+    const x0 = W / 2 - 430;
+    s.lines.forEach((line, i) => {
+      const y = cy + 190 + i * 62;
+      ctx.fillStyle = '#a5b4fc';
+      ctx.beginPath(); ctx.arc(x0 + 14, y, 14, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#312e81'; ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.moveTo(x0 + 7, y); ctx.lineTo(x0 + 12, y + 5); ctx.lineTo(x0 + 21, y - 5); ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(line, x0 + 44, y + 1);
+    });
+    ctx.textAlign = 'center';
+    if (s.footer) { ctx.font = `400 24px ${FONT}`; ctx.fillStyle = '#c7d2fe'; ctx.fillText(s.footer, W / 2, cy + 190 + s.lines.length * 62 + 56); }
+  }
+  ctx.restore();
+}
+
+/* The still part of an app scene: window, left side, panel, highlight and caption. */
+function appBase(ctx, s, t, opts = {}) {
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.globalAlpha = 1;
+  background(ctx);
+  windowFrame(ctx);
+  ctx.save();
+  contentClip(ctx);
+  const prev = opts.prev;
+  const k = prev ? ease(clamp((t - s.start) / FADE)) : 1;
+  // Left side.
+  const drawLeft = (key) => (key.startsWith('card:') ? leftCard(ctx, key) : drawImage(ctx, key, L.art));
+  if (prev && prev.left !== s.left && k < 1) { drawLeft(prev.left); ctx.globalAlpha = k; }
+  drawLeft(s.left);
+  ctx.globalAlpha = 1;
+  // Panel.
+  if (prev && prev.panel !== s.panel && k < 1) { drawImage(ctx, prev.panel, L.panel); ctx.globalAlpha = k; }
+  drawImage(ctx, s.panel, L.panel);
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(L.panel.x - 0.5, L.panel.y); ctx.lineTo(L.panel.x - 0.5, L.panel.y + L.panel.h); ctx.stroke();
+  ctx.restore();
+  highlight(ctx, s, t);
+  // Caption: cross-fade when it changes.
+  if (prev && prev.caption !== s.caption && k < 1) { caption(ctx, prev, 1 - k); caption(ctx, s, k); }
+  else caption(ctx, s, 1);
+}
+
+function segmentAt(t) {
+  const segs = T.segments;
+  for (let i = 0; i < segs.length; i++) if (t < segs[i].start + segs[i].dur) return i;
+  return segs.length - 1;
+}
+
+function renderScene(ctx, s, t, prevApp) {
+  if (s.kind === 'app') appBase(ctx, s, t, { prev: prevApp });
+  else titleScene(ctx, s, t);
+}
+
+function render(t) {
+  const segs = T.segments;
+  const i = segmentAt(t);
+  const s = segs[i];
+  const prev = i > 0 ? segs[i - 1] : null;
+  const local = t - s.start;
+  if (prev && prev.kind !== s.kind && local < FADE) {
+    // Scene type changes (title ↔ app): cross-fade whole frames.
+    const k = ease(local / FADE);
+    const a = scratch[0].getContext('2d'), b = scratch[1].getContext('2d');
+    renderScene(a, prev, prev.start + prev.dur - 0.001, i > 1 && segs[i - 2].kind === 'app' ? segs[i - 2] : null);
+    renderScene(b, s, t, null);
+    g.globalAlpha = 1; g.drawImage(scratch[0], 0, 0);
+    g.globalAlpha = k; g.drawImage(scratch[1], 0, 0);
+    g.globalAlpha = 1;
+  } else {
+    renderScene(g, s, t, prev && prev.kind === 'app' && s.kind === 'app' ? prev : null);
+  }
+  if (s.kind === 'app') {
+    keycaps(g, s, t);
+    const ca = prev && prev.kind !== 'app' ? clamp(local / FADE) : 1;
+    const next = segs[i + 1];
+    const out = next && next.kind !== 'app' ? clamp((s.dur - local) / 0.3) : 1;
+    drawCursor(g, t, ca * out);
+  }
+}
+
+window.renderFrames = (first, count, fps, quality) => {
+  const out = [];
+  for (let n = first; n < first + count; n++) {
+    render(n / fps);
+    out.push(canvas.toDataURL('image/jpeg', quality).slice(23));
+  }
+  return out;
+};
+
+/* A 1280×720 YouTube thumbnail: title on the left, the panel with results on the right. */
+window.renderThumbnail = (panelKey, text = {}) => {
+  const lines = text.lines ?? ['Any article →', 'summary, posts', '& diagrams'];
+  const footer = text.footer ?? 'With your own ChatGPT or Claude';
+  const c = document.createElement('canvas');
+  c.width = 1280; c.height = 720;
+  const x = c.getContext('2d');
+  const grd = x.createLinearGradient(0, 0, 1280, 720);
+  grd.addColorStop(0, '#4338ca'); grd.addColorStop(1, '#7c3aed');
+  x.fillStyle = grd; x.fillRect(0, 0, 1280, 720);
+  x.fillStyle = 'rgba(255,255,255,.07)'; x.beginPath(); x.arc(1150, 90, 260, 0, Math.PI * 2); x.fill();
+  if (imgs.icon) x.drawImage(imgs.icon, 64, 120, 96, 96);
+  x.fillStyle = '#fff'; x.textBaseline = 'alphabetic';
+  x.font = `800 74px ${FONT}`; x.fillText('InsightFlow AI', 60, 320);
+  x.font = `700 46px ${FONT}`; x.fillStyle = '#e0e7ff';
+  lines.forEach((l, i) => x.fillText(l, 60, 410 + i * 56));
+  x.font = `500 28px ${FONT}`; x.fillStyle = '#c7d2fe';
+  x.fillText(footer, 60, 600);
+  const im = imgs[panelKey];
+  if (im) {
+    const w = 400, h = w * im.height / im.width;
+    x.save();
+    x.translate(820, 40);
+    x.rotate(-0.035);
+    x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 40; x.shadowOffsetY = 14;
+    rr(x, 0, 0, w, Math.min(h, 700), 18); x.fillStyle = '#fff'; x.fill();
+    x.shadowColor = 'transparent';
+    rr(x, 0, 0, w, Math.min(h, 700), 18); x.clip();
+    x.drawImage(im, 0, 0, w, h);
+    x.restore();
+  }
+  return c.toDataURL('image/png').slice(22);
+};
+</script>
+</body>
+</html>

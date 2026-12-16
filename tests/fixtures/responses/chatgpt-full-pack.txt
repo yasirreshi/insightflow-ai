@@ -1,0 +1,73 @@
+<<<IF:BEGIN job={{JOB}} task=full-pack>>>
+<<<IF:SECTION summary.thirty_second>>>
+A support team replaced keyword search with a retrieval-augmented generation assistant and, after six months, cut median time-to-answer from 7.4 to 2.9 minutes. The authors credit evaluation, content freshness and citation verification — not the model — for the gains.
+<<<IF:SECTION summary.key_findings>>>
+- [S] Top-3 retrieval accuracy rose from 61% to 87% on a 1,200-query evaluation set.
+- [S] Median time to answer fell from 7.4 minutes to 2.9 minutes.
+- [S] Answers marked wrong were 4.1% vs 3.8% before; the authors did not consider this difference significant.
+- [S] Stale index content was the largest failure, fixed with event-driven re-indexing.
+- [I] The verification step appears to be what kept the error rate flat while speed improved.
+<<<IF:SECTION summary.takeaways>>>
+- [S] Build the evaluation set before writing retrieval code.
+- [S] Treat freshness as a first-class requirement.
+- [I] Budget for verification and evaluation work, not just model selection.
+<<<IF:SECTION analysis.strengths>>>
+- [S] Reports concrete before/after metrics on a fixed evaluation set.
+- [S] Openly discusses failures (stale content, over-long answers).
+- [I] The architecture description is specific enough to reproduce.
+<<<IF:SECTION analysis.weaknesses>>>
+- [S] The error-rate comparison (4.1% vs 3.8%) is described as not significant, but no test or confidence interval is given.
+- [I] Time-to-answer may be affected by learning effects over six months, not only by the system.
+- [I] No cost or latency figures are reported.
+<<<IF:SECTION analysis.counterarguments>>>
+- [I] Improved keyword search with synonyms might have closed part of the vocabulary gap at lower cost.
+- [I] Engineers marking answers as wrong may under-report subtle errors.
+<<<IF:SECTION beyond.implications>>>
+- [I] Teams adopting RAG should expect most effort to go into data operations, not prompting.
+- [I] Citation verification could become a standard compliance requirement for internal assistants.
+<<<IF:SECTION linkedin.post>>>
+"The model was the easiest part."
+
+That line from a team's write-up on 18 months of running retrieval-augmented generation in support search stuck with me.
+
+Their numbers: top-3 retrieval accuracy went from 61% to 87%, and median time-to-answer dropped from 7.4 to 2.9 minutes. But the error rate barely moved, and that was by design: every answer had to cite its sources, and a verification step checked each sentence.
+
+My takeaway: if you are planning an internal AI assistant, put your first sprint into an evaluation set and content freshness. The prompt can wait.
+
+Source: Retrieval-Augmented Generation in Production: Lessons from 18 Months (Example Engineering Journal)
+
+What did your first AI rollout teach you that you did not expect?
+
+#RAG #AIEngineering #DeveloperProductivity
+<<<IF:SECTION x.thread>>>
+1/ A support team ran retrieval-augmented generation in production for 18 months. Their conclusion: "The model was the easiest part." 🧵
+2/ Results after six months: top-3 retrieval accuracy 61% → 87%, median time-to-answer 7.4 → 2.9 minutes.
+3/ The error rate stayed roughly flat (3.8% → 4.1%). That was the point: every answer cites passages and a verifier checks each sentence.
+4/ Biggest failure: stale content. Old chunks lingered for up to a week, so the assistant cited outdated steps. Fix: event-driven re-indexing.
+5/ Lesson for anyone building internal AI tools: build the eval set first, treat freshness as a requirement, and show citations inline.
+6/ Source: "Retrieval-Augmented Generation in Production: Lessons from 18 Months", Example Engineering Journal.
+<<<IF:SECTION visual.concept_map>>>
+```mermaid
+flowchart LR
+  A["Support articles"] --> B["Ingestion: 400-token chunks"]
+  B --> C["Hybrid retrieval: BM25 + dense"]
+  C --> D["Cross-encoder rerank"]
+  D --> E["Grounded generation"]
+  E --> F["Citation verification"]
+  F --> G["Answer with citations"]
+  H["Event-driven re-indexing"] --> B
+```
+<<<IF:SECTION visual.infographic_spec>>>
+**Purpose:** Show why the RAG rollout succeeded.
+**Audience:** Engineering managers.
+**Layout:** Three horizontal panels, left to right.
+**Panels:**
+1. Before vs after metrics.
+2. The four-stage pipeline.
+3. Three lessons.
+**Exact on-image text:** "61% → 87% top-3 accuracy", "7.4 → 2.9 min to answer", "The model was the easiest part."
+**Visual metaphor:** A search funnel narrowing to a single cited answer.
+**Style:** Flat, clean, technical.
+**Colour palette:** #4F46E5, #A855F7, #10B981, #0F172A
+**Aspect ratio:** 16:9
+<<<IF:END job={{JOB}}>>>

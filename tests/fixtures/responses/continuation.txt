@@ -1,0 +1,4 @@
+ence, continuing the executive summary.
+<<<IF:SECTION summary.detailed>>>
+Detailed summary text.
+<<<IF:END job={{JOB}}>>>

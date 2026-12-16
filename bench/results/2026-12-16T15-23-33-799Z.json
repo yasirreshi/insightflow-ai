@@ -1,0 +1,768 @@
+{
+  "mock": false,
+  "freeTier": true,
+  "startedAt": "2026-12-16T15:23:33.799Z",
+  "finishedAt": "2026-12-16T16:10:46.253Z",
+  "node": "v24.21.0",
+  "sdks": {
+    "@anthropic-ai/sdk": "1.21.0",
+    "@google/genai": "3.9.0"
+  },
+  "effort": "low",
+  "repeat": 1,
+  "contenders": [
+    {
+      "provider": "gemini-flash",
+      "model": "gemini-3.6-flash",
+      "name": "Gemini 3.6 Flash",
+      "pricing": {
+        "inputPerM": 0.75,
+        "outputPerM": 3.75,
+        "note": "Introductory price through 31 Dec 2026; $1.50 / $7.50 from 1 Jan 2027.",
+        "source": "https://ai.google.dev/gemini-api/docs/pricing",
+        "checked": "2026-12-15"
+      }
+    },
+    {
+      "provider": "gemini-flash",
+      "model": "gemini-3.5-flash-lite",
+      "name": "Gemini 3.5 Flash-Lite",
+      "pricing": {
+        "inputPerM": 0.3,
+        "outputPerM": 2.5,
+        "note": "Paid Standard tier, text input.",
+        "source": "https://ai.google.dev/gemini-api/docs/pricing",
+        "checked": "2026-12-15"
+      }
+    }
+  ],
+  "tasks": [
+    {
+      "id": "article-quick",
+      "label": "Quick summary (article)",
+      "task": "quick",
+      "source": "article.html",
+      "sections": [
+        "summary.thirty_second",
+        "summary.key_findings",
+        "summary.takeaways"
+      ]
+    },
+    {
+      "id": "article-analyse",
+      "label": "Critical analysis, 8 sections",
+      "task": "analyse",
+      "source": "article.html",
+      "sections": [
+        "analysis.strengths",
+        "analysis.weaknesses",
+        "analysis.assumptions",
+        "analysis.unsupported_claims",
+        "analysis.missing_evidence",
+        "analysis.counterarguments",
+        "analysis.implications",
+        "analysis.questions"
+      ]
+    },
+    {
+      "id": "article-explain",
+      "label": "Explain simply, 6 sections",
+      "task": "explain",
+      "source": "article.html",
+      "sections": [
+        "explain.beginner",
+        "explain.technical",
+        "explain.intuition",
+        "explain.examples",
+        "explain.analogies",
+        "explain.breakdown"
+      ]
+    },
+    {
+      "id": "article-linkedin",
+      "label": "LinkedIn post (≤ 3,000 chars)",
+      "task": "linkedin",
+      "source": "article.html",
+      "sections": [
+        "linkedin.post"
+      ]
+    },
+    {
+      "id": "article-x-thread",
+      "label": "X thread (≤ 280 per post)",
+      "task": "x",
+      "source": "article.html",
+      "sections": [
+        "x.thread"
+      ]
+    },
+    {
+      "id": "article-visual",
+      "label": "Mermaid diagram + infographic + image prompt",
+      "task": "visual",
+      "source": "article.html",
+      "sections": [
+        "visual.concept_map",
+        "visual.infographic_spec",
+        "visual.image_prompt"
+      ]
+    },
+    {
+      "id": "article-full-pack",
+      "label": "Everything at once, 11 sections",
+      "task": "full-pack",
+      "source": "article.html",
+      "sections": [
+        "summary.thirty_second",
+        "summary.key_findings",
+        "summary.takeaways",
+        "analysis.strengths",
+        "analysis.weaknesses",
+        "analysis.counterarguments",
+        "beyond.implications",
+        "linkedin.post",
+        "x.thread",
+        "visual.concept_map",
+        "visual.infographic_spec"
+      ]
+    },
+    {
+      "id": "paper-research-pack",
+      "label": "Paper review, 18 sections",
+      "task": "research-pack",
+      "source": "paper.html",
+      "sections": [
+        "summary.thirty_second",
+        "summary.key_findings",
+        "research.problem",
+        "research.motivation",
+        "research.hypothesis",
+        "research.novelty",
+        "research.related_work",
+        "research.methodology",
+        "research.architecture",
+        "research.dataset",
+        "research.setup",
+        "research.metrics",
+        "research.results",
+        "research.limitations",
+        "research.future",
+        "analysis.strengths",
+        "analysis.weaknesses",
+        "visual.methodology"
+      ]
+    },
+    {
+      "id": "reddit-discuss",
+      "label": "Reply to a Reddit thread",
+      "task": "discuss",
+      "source": "reddit.html",
+      "sections": [
+        "discuss.response",
+        "discuss.short"
+      ]
+    },
+    {
+      "id": "news-summarise",
+      "label": "Full summary of a short news page, 7 sections",
+      "task": "summarise",
+      "source": "short.html",
+      "sections": [
+        "summary.thirty_second",
+        "summary.executive",
+        "summary.detailed",
+        "summary.sections",
+        "summary.key_findings",
+        "summary.takeaways",
+        "summary.applications"
+      ]
+    }
+  ],
+  "rows": [
+    {
+      "task": "article-quick",
+      "label": "Quick summary (article)",
+      "provider": "gemini-flash",
+      "model": "gemini-3.6-flash",
+      "repeat": 1,
+      "promptChars": 6496,
+      "sectionsExpected": 3,
+      "sectionsImported": 3,
+      "attempts": 1,
+      "firstJsonValid": true,
+      "firstSchemaValid": true,
+      "success": true,
+      "firstIssues": [],
+      "finalIssues": [],
+      "ttftMs": 53939.6248,
+      "totalMs": 56499.358,
+      "wallMs": 56500.9405,
+      "usage": {
+        "inputTokens": 1654,
+        "outputTokens": 602,
+        "thinkingTokens": 0
+      },
+      "costUsd": 0.003498,
+      "stopReasons": [
+        "end"
+      ],
+      "rateLimitWaits": 0
+    },
+    {
+      "task": "article-quick",
+      "label": "Quick summary (article)",
+      "provider": "gemini-flash",
+      "model": "gemini-3.5-flash-lite",
+      "repeat": 1,
+      "promptChars": 6496,
+      "sectionsExpected": 3,
+      "sectionsImported": 3,
+      "attempts": 1,
+      "firstJsonValid": true,
+      "firstSchemaValid": true,
+      "success": true,
+      "firstIssues": [],
+      "finalIssues": [],
+      "ttftMs": 11336.19279999999,
+      "totalMs": 12796.054399999994,
+      "wallMs": 12796.3799,
+      "usage": {
+        "inputTokens": 1656,
+        "outputTokens": 523,
+        "thinkingTokens": 0
+      },
+      "costUsd": 0.0018043,
+      "stopReasons": [
+        "end"
+      ],
+      "rateLimitWaits": 1
+    },
+    {
+      "task": "article-analyse",
+      "label": "Critical analysis, 8 sections",
+      "provider": "gemini-flash",
+      "model": "gemini-3.6-flash",
+      "repeat": 1,
+      "promptChars": 7482,
+      "sectionsExpected": 8,
+      "sectionsImported": 8,
+      "attempts": 1,
+      "firstJsonValid": true,
+      "firstSchemaValid": true,
+      "success": true,
+      "firstIssues": [],
+      "finalIssues": [],
+      "ttftMs": 75500.413,
+      "totalMs": 80054.6772,
+      "wallMs": 80054.99930000001,
+      "usage": {
+        "inputTokens": 1916,
+        "outputTokens": 713,
+        "thinkingTokens": 0
+      },
+      "costUsd": 0.00411075,
+      "stopReasons": [
+        "end"
+      ],
+      "rateLimitWaits": 0
+    },
+    {
+      "task": "article-analyse",
+      "label": "Critical analysis, 8 sections",
+      "provider": "gemini-flash",
+      "model": "gemini-3.5-flash-lite",
+      "repeat": 1,
+      "promptChars": 7482,
+      "sectionsExpected": 8,
+      "sectionsImported": 8,
+      "attempts": 1,
+      "firstJsonValid": true,
+      "firstSchemaValid": true,
+      "success": true,
+      "firstIssues": [],
+      "finalIssues": [],
+      "ttftMs": 8832.106499999994,
+      "totalMs": 11247.838400000008,
+      "wallMs": 11248.176299999992,
+      "usage": {
+        "inputTokens": 1914,
+        "outputTokens": 738,
+        "thinkingTokens": 0
+      },
+      "costUsd": 0.0024192,
+      "stopReasons": [
+        "end"
+      ],
+      "rateLimitWaits": 2
+    },
+    {
+      "task": "article-explain",
+      "label": "Explain simply, 6 sections",
+      "provider": "gemini-flash",
+      "model": "gemini-3.6-flash",
+      "repeat": 1,
+      "promptChars": 7896,
+      "sectionsExpected": 6,
+      "sectionsImported": 6,
+      "attempts": 1,
+      "firstJsonValid": true,
+      "firstSchemaValid": true,
+      "success": true,
+      "firstIssues": [],
+      "finalIssues": [],
+      "ttftMs": 26240.592399999994,
+      "totalMs": 29828.8364,
+      "wallMs": 29829.200899999967,
+      "usage": {
+        "inputTokens": 1982,
+        "outputTokens": 719,
+        "thinkingTokens": 0
+      },
+      "costUsd": 0.00418275,
+      "stopReasons": [
+        "end"
+      ],
+      "rateLimitWaits": 0
+    },
+    {
+      "task": "article-explain",
+      "label": "Explain simply, 6 sections",
+      "provider": "gemini-flash",
+      "model": "gemini-3.5-flash-lite",
+      "repeat": 1,
+      "promptChars": 7896,
+      "sectionsExpected": 6,
+      "sectionsImported": 6,
+      "attempts": 1,
+      "firstJsonValid": true,
+      "firstSchemaValid": true,
+      "success": true,
+      "firstIssues": [],
+      "finalIssues": [],
+      "ttftMs": 6514.077899999975,
+      "totalMs": 8545.924799999979,
+      "wallMs": 8546.209999999963,
+      "usage": {
+        "inputTokens": 1980,
+        "outputTokens": 707,
+        "thinkingTokens": 0
+      },
+      "costUsd": 0.0023615,
+      "stopReasons": [
+        "end"
+      ],
+      "rateLimitWaits": 1
+    },
+    {
+      "task": "article-linkedin",
+      "label": "LinkedIn post (≤ 3,000 chars)",
+      "provider": "gemini-flash",
+      "model": "gemini-3.6-flash",
+      "repeat": 1,
+      "promptChars": 6625,
+      "sectionsExpected": 1,
+      "sectionsImported": 1,
+      "attempts": 1,
+      "firstJsonValid": true,
+      "firstSchemaValid": true,
+      "success": true,
+      "firstIssues": [],
+      "finalIssues": [],
+      "ttftMs": 39651.22889999999,
+      "totalMs": 41611.62640000001,
+      "wallMs": 41611.98429999995,
+      "usage": {
+        "inputTokens": 1669,
+        "outputTokens": 364,
+        "thinkingTokens": 0
+      },
+      "costUsd": 0.00261675,
+      "stopReasons": [
+        "end"
+      ],
+      "rateLimitWaits": 0
+    },
+    {
+      "task": "article-linkedin",
+      "label": "LinkedIn post (≤ 3,000 chars)",
+      "provider": "gemini-flash",
+      "model": "gemini-3.5-flash-lite",
+      "repeat": 1,
+      "promptChars": 6625,
+      "sectionsExpected": 1,
+      "sectionsImported": 1,
+      "attempts": 1,
+      "firstJsonValid": true,
+      "firstSchemaValid": true,
+      "success": true,
+      "firstIssues": [],
+      "finalIssues": [],
+      "ttftMs": 7241.170699999959,
+      "totalMs": 8069.0457999999635,
+      "wallMs": 8069.37030000001,
+      "usage": {
+        "inputTokens": 1671,
+        "outputTokens": 267,
+        "thinkingTokens": 0
+      },
+      "costUsd": 0.0011688,
+      "stopReasons": [
+        "end"
+      ],
+      "rateLimitWaits": 0
+    },
+    {
+      "task": "article-x-thread",
+      "label": "X thread (≤ 280 per post)",
+      "provider": "gemini-flash",
+      "model": "gemini-3.6-flash",
+      "repeat": 1,
+      "promptChars": 6654,
+      "sectionsExpected": 1,
+      "sectionsImported": 1,
+      "attempts": 1,
+      "firstJsonValid": true,
+      "firstSchemaValid": true,
+      "success": true,
+      "firstIssues": [],
+      "finalIssues": [],
+      "ttftMs": 42837.480500000005,
+      "totalMs": 48522.67089999997,
+      "wallMs": 48528.55440000002,
+      "usage": {
+        "inputTokens": 1694,
+        "outputTokens": 321,
+        "thinkingTokens": 0
+      },
+      "costUsd": 0.00247425,
+      "stopReasons": [
+        "end"
+      ],
+      "rateLimitWaits": 0
+    },
+    {
+      "task": "article-x-thread",
+      "label": "X thread (≤ 280 per post)",
+      "provider": "gemini-flash",
+      "model": "gemini-3.5-flash-lite",
+      "repeat": 1,
+      "promptChars": 6654,
+      "sectionsExpected": 1,
+      "sectionsImported": 1,
+      "attempts": 1,
+      "firstJsonValid": true,
+      "firstSchemaValid": true,
+      "success": true,
+      "firstIssues": [],
+      "finalIssues": [],
+      "ttftMs": 1801.592200000072,
+      "totalMs": 2776.377100000158,
+      "wallMs": 2777.15690000006,
+      "usage": {
+        "inputTokens": 1694,
+        "outputTokens": 271,
+        "thinkingTokens": 0
+      },
+      "costUsd": 0.0011857,
+      "stopReasons": [
+        "end"
+      ],
+      "rateLimitWaits": 5
+    },
+    {
+      "task": "article-visual",
+      "label": "Mermaid diagram + infographic + image prompt",
+      "provider": "gemini-flash",
+      "model": "gemini-3.6-flash",
+      "repeat": 1,
+      "promptChars": 6818,
+      "sectionsExpected": 3,
+      "sectionsImported": 3,
+      "attempts": 1,
+      "firstJsonValid": true,
+      "firstSchemaValid": true,
+      "success": true,
+      "firstIssues": [],
+      "finalIssues": [],
+      "ttftMs": 253657.62789999996,
+      "totalMs": 258043.46459999983,
+      "wallMs": 258045.59439999983,
+      "usage": {
+        "inputTokens": 1758,
+        "outputTokens": 881,
+        "thinkingTokens": 0
+      },
+      "costUsd": 0.00462225,
+      "stopReasons": [
+        "end"
+      ],
+      "rateLimitWaits": 0
+    },
+    {
+      "task": "article-visual",
+      "label": "Mermaid diagram + infographic + image prompt",
+      "provider": "gemini-flash",
+      "model": "gemini-3.5-flash-lite",
+      "repeat": 1,
+      "promptChars": 6818,
+      "sectionsExpected": 3,
+      "sectionsImported": 3,
+      "attempts": 1,
+      "firstJsonValid": true,
+      "firstSchemaValid": true,
+      "success": true,
+      "firstIssues": [],
+      "finalIssues": [],
+      "ttftMs": 1705.65419999999,
+      "totalMs": 2823.553399999859,
+      "wallMs": 2824.3643000000156,
+      "usage": {
+        "inputTokens": 1760,
+        "outputTokens": 437,
+        "thinkingTokens": 0
+      },
+      "costUsd": 0.0016205,
+      "stopReasons": [
+        "end"
+      ],
+      "rateLimitWaits": 0
+    },
+    {
+      "task": "article-full-pack",
+      "label": "Everything at once, 11 sections",
+      "provider": "gemini-flash",
+      "model": "gemini-3.6-flash",
+      "repeat": 1,
+      "promptChars": 10412,
+      "sectionsExpected": 11,
+      "sectionsImported": 11,
+      "attempts": 1,
+      "firstJsonValid": true,
+      "firstSchemaValid": true,
+      "success": true,
+      "firstIssues": [],
+      "finalIssues": [],
+      "ttftMs": 27640.356600000057,
+      "totalMs": 37921.670300000114,
+      "wallMs": 37924.153199999826,
+      "usage": {
+        "inputTokens": 2704,
+        "outputTokens": 2071,
+        "thinkingTokens": 0
+      },
+      "costUsd": 0.00979425,
+      "stopReasons": [
+        "end"
+      ],
+      "rateLimitWaits": 1
+    },
+    {
+      "task": "article-full-pack",
+      "label": "Everything at once, 11 sections",
+      "provider": "gemini-flash",
+      "model": "gemini-3.5-flash-lite",
+      "repeat": 1,
+      "promptChars": 10412,
+      "sectionsExpected": 11,
+      "sectionsImported": 0,
+      "attempts": 1,
+      "firstJsonValid": false,
+      "firstSchemaValid": false,
+      "success": false,
+      "firstIssues": [
+        "$: request failed: The model is busy or unavailable right now. Wait a moment and try again. (503) got status: UNAVAILABLE. {\"error\":{\"code\":503,\"message\":\"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\"status\":\"UNAVAILABLE\"}}"
+      ],
+      "finalIssues": [
+        "$: request failed: The model is busy or unavailable right now. Wait a moment and try again. (503) got status: UNAVAILABLE. {\"error\":{\"code\":503,\"message\":\"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\"status\":\"UNAVAILABLE\"}}"
+      ],
+      "ttftMs": null,
+      "totalMs": 0,
+      "wallMs": 3384.6348999999464,
+      "usage": {
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "thinkingTokens": 0
+      },
+      "costUsd": 0,
+      "stopReasons": [
+        "error"
+      ],
+      "error": "The model is busy or unavailable right now. Wait a moment and try again. (503) got status: UNAVAILABLE. {\"error\":{\"code\":503,\"message\":\"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\"status\":\"UNAVAILABLE\"}}",
+      "rateLimitWaits": 5
+    },
+    {
+      "task": "paper-research-pack",
+      "label": "Paper review, 18 sections",
+      "provider": "gemini-flash",
+      "model": "gemini-3.6-flash",
+      "repeat": 1,
+      "promptChars": 8143,
+      "sectionsExpected": 18,
+      "sectionsImported": 18,
+      "attempts": 1,
+      "firstJsonValid": true,
+      "firstSchemaValid": true,
+      "success": true,
+      "firstIssues": [],
+      "finalIssues": [],
+      "ttftMs": 193693.0301999997,
+      "totalMs": 200928.08019999997,
+      "wallMs": 200928.88500000024,
+      "usage": {
+        "inputTokens": 2138,
+        "outputTokens": 1562,
+        "thinkingTokens": 0
+      },
+      "costUsd": 0.007461,
+      "stopReasons": [
+        "end"
+      ],
+      "rateLimitWaits": 0
+    },
+    {
+      "task": "paper-research-pack",
+      "label": "Paper review, 18 sections",
+      "provider": "gemini-flash",
+      "model": "gemini-3.5-flash-lite",
+      "repeat": 1,
+      "promptChars": 8143,
+      "sectionsExpected": 18,
+      "sectionsImported": 18,
+      "attempts": 1,
+      "firstJsonValid": true,
+      "firstSchemaValid": true,
+      "success": true,
+      "firstIssues": [],
+      "finalIssues": [],
+      "ttftMs": 1995.147399999667,
+      "totalMs": 5215.370099999942,
+      "wallMs": 5216.265399999917,
+      "usage": {
+        "inputTokens": 2132,
+        "outputTokens": 1261,
+        "thinkingTokens": 0
+      },
+      "costUsd": 0.0037921,
+      "stopReasons": [
+        "end"
+      ],
+      "rateLimitWaits": 3
+    },
+    {
+      "task": "reddit-discuss",
+      "label": "Reply to a Reddit thread",
+      "provider": "gemini-flash",
+      "model": "gemini-3.6-flash",
+      "repeat": 1,
+      "promptChars": 3964,
+      "sectionsExpected": 2,
+      "sectionsImported": 2,
+      "attempts": 1,
+      "firstJsonValid": true,
+      "firstSchemaValid": true,
+      "success": true,
+      "firstIssues": [],
+      "finalIssues": [],
+      "ttftMs": 55377.74879999971,
+      "totalMs": 57237.56399999978,
+      "wallMs": 57237.9234000002,
+      "usage": {
+        "inputTokens": 1067,
+        "outputTokens": 308,
+        "thinkingTokens": 0
+      },
+      "costUsd": 0.00195525,
+      "stopReasons": [
+        "end"
+      ],
+      "rateLimitWaits": 0
+    },
+    {
+      "task": "reddit-discuss",
+      "label": "Reply to a Reddit thread",
+      "provider": "gemini-flash",
+      "model": "gemini-3.5-flash-lite",
+      "repeat": 1,
+      "promptChars": 3964,
+      "sectionsExpected": 2,
+      "sectionsImported": 2,
+      "attempts": 1,
+      "firstJsonValid": true,
+      "firstSchemaValid": true,
+      "success": true,
+      "firstIssues": [],
+      "finalIssues": [],
+      "ttftMs": 1750.6984999999404,
+      "totalMs": 2854.1735999998637,
+      "wallMs": 2854.2692999998108,
+      "usage": {
+        "inputTokens": 1069,
+        "outputTokens": 354,
+        "thinkingTokens": 0
+      },
+      "costUsd": 0.0012057,
+      "stopReasons": [
+        "end"
+      ],
+      "rateLimitWaits": 0
+    },
+    {
+      "task": "news-summarise",
+      "label": "Full summary of a short news page, 7 sections",
+      "provider": "gemini-flash",
+      "model": "gemini-3.6-flash",
+      "repeat": 1,
+      "promptChars": 3987,
+      "sectionsExpected": 7,
+      "sectionsImported": 7,
+      "attempts": 1,
+      "firstJsonValid": true,
+      "firstSchemaValid": true,
+      "success": true,
+      "firstIssues": [],
+      "finalIssues": [],
+      "ttftMs": 271376.3962999997,
+      "totalMs": 274644.6560999998,
+      "wallMs": 274645.23139999993,
+      "usage": {
+        "inputTokens": 1053,
+        "outputTokens": 611,
+        "thinkingTokens": 0
+      },
+      "costUsd": 0.003081,
+      "stopReasons": [
+        "end"
+      ],
+      "rateLimitWaits": 1
+    },
+    {
+      "task": "news-summarise",
+      "label": "Full summary of a short news page, 7 sections",
+      "provider": "gemini-flash",
+      "model": "gemini-3.5-flash-lite",
+      "repeat": 1,
+      "promptChars": 3987,
+      "sectionsExpected": 7,
+      "sectionsImported": 7,
+      "attempts": 1,
+      "firstJsonValid": true,
+      "firstSchemaValid": true,
+      "success": true,
+      "firstIssues": [],
+      "finalIssues": [],
+      "ttftMs": 1521.945800000336,
+      "totalMs": 3163.6758000003174,
+      "wallMs": 3164.282700000331,
+      "usage": {
+        "inputTokens": 1055,
+        "outputTokens": 636,
+        "thinkingTokens": 0
+      },
+      "costUsd": 0.0019065,
+      "stopReasons": [
+        "end"
+      ],
+      "rateLimitWaits": 0
+    }
+  ]
+}

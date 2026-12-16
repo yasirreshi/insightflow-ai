@@ -1,0 +1,322 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>InsightFlow Session 2 demo compositor</title>
+<style>
+  html, body { margin: 0; background: #0f172a; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script>
+/*
+ * Renders the Session 2 video frame by frame from screenshots and a timeline (see
+ * record-api-demo.spec.ts). Layout: the assignment's six requirements across the top (the current
+ * one highlighted, the shown ones ticked), an explainer card on the left with the caption under it,
+ * and the extension's side panel on the right. Frames are computed from the time alone.
+ *
+ * Segment kinds:
+ *   full  a full-frame image (title, results table, end card)
+ *   app   { left, panel, caption, step, highlight, click, cut }
+ */
+const W = 1920, H = 1080;
+const L = {
+  bar: { x: 40, y: 18, w: 1840, h: 64 },
+  left: { x: 40, y: 100, w: 1080, h: 780 },
+  cap: { x: 40, y: 898, w: 1080, h: 162 },
+  panel: { x: 1160, y: 100, w: 720, h: 960 },
+};
+const STEPS = ['Gemini Flash via the API', 'Streaming reply', 'JSON with a schema', 'Every reply validated', 'Retry once + the error', '2 models: results table'];
+const FADE = 0.35;
+const FONT = '"Segoe UI", system-ui, -apple-system, sans-serif';
+const INDIGO = '#4f46e5';
+
+const canvas = document.getElementById('c');
+const g = canvas.getContext('2d');
+const scratch = [document.createElement('canvas'), document.createElement('canvas')];
+for (const s of scratch) { s.width = W; s.height = H; }
+
+const imgs = {};
+let T = null;
+
+window.loadImages = async (map) => {
+  for (const [k, url] of Object.entries(map)) {
+    if (imgs[k]) continue;
+    const im = new Image();
+    im.src = url;
+    await im.decode();
+    imgs[k] = im;
+  }
+  return Object.keys(imgs).length;
+};
+
+window.setTimeline = (segments) => {
+  let t = 0;
+  for (const s of segments) { s.start = t; t += s.dur; }
+  T = { segments, total: t };
+  buildCursor();
+  return t;
+};
+
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const lerp = (a, b, k) => a + (b - a) * k;
+function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+
+function wrap(ctx, text, maxW) {
+  const lines = [];
+  let line = '';
+  for (const w of text.split(' ')) {
+    const test = line ? line + ' ' + w : w;
+    if (ctx.measureText(test).width > maxW && line) { lines.push(line); line = w; } else line = test;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+/* ---------- cursor ---------- */
+let cursorKeys = [];
+let clicks = [];
+// Where the cursor waits between clicks: the panel's right edge, off the content.
+const HOME = { x: L.panel.x + L.panel.w - 26, y: L.panel.y + L.panel.h * 0.62 };
+function buildCursor() {
+  cursorKeys = [];
+  clicks = [];
+  let pos = HOME;
+  const targets = T.segments.filter((s) => s.kind === 'app' && (s.click || s.hover));
+  targets.forEach((s, i) => {
+    const target = s.click || s.hover;
+    const end = s.start + s.dur;
+    const moveDur = Math.min(1.0, s.dur * 0.35);
+    const t1 = end - 0.45;
+    const t0 = Math.max(t1 - moveDur, cursorKeys.length ? cursorKeys[cursorKeys.length - 1].t1 : 0);
+    cursorKeys.push({ t0, t1, from: pos, to: target });
+    pos = target;
+    if (s.click) clicks.push({ t: end - 0.3, x: target.x, y: target.y });
+    // After a click, move back out of the way unless the next target is close in time.
+    const next = targets[i + 1];
+    const backAt = end + 0.5;
+    if (!next || next.start + next.dur - 1.6 > backAt + 0.7) {
+      cursorKeys.push({ t0: backAt, t1: backAt + 0.7, from: pos, to: HOME });
+      pos = HOME;
+    }
+  });
+}
+function cursorAt(t) {
+  let pos = HOME;
+  for (const k of cursorKeys) {
+    if (t < k.t0) return k.from;
+    if (t <= k.t1) { const e = ease((t - k.t0) / (k.t1 - k.t0)); return { x: lerp(k.from.x, k.to.x, e), y: lerp(k.from.y, k.to.y, e) }; }
+    pos = k.to;
+  }
+  return pos;
+}
+function drawCursor(ctx, t, alpha) {
+  if (alpha <= 0) return;
+  const p = cursorAt(t);
+  for (const c of clicks) {
+    const d = t - c.t;
+    if (d < 0 || d > 0.6) continue;
+    const k = d / 0.6;
+    ctx.save();
+    ctx.globalAlpha = alpha * (1 - k) * 0.55;
+    ctx.fillStyle = INDIGO;
+    ctx.beginPath(); ctx.arc(c.x, c.y, 10 + 34 * ease(k), 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  const pressed = clicks.some((c) => t >= c.t - 0.08 && t <= c.t + 0.12);
+  const s = pressed ? 0.86 : 1;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(p.x, p.y);
+  ctx.scale(1.4 * s, 1.4 * s);
+  ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, 0); ctx.lineTo(0, 22); ctx.lineTo(5.5, 16.5); ctx.lineTo(9.5, 25.5); ctx.lineTo(13, 24); ctx.lineTo(9, 15.5); ctx.lineTo(16.5, 15.5);
+  ctx.closePath();
+  ctx.fillStyle = '#ffffff'; ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.lineWidth = 1.4; ctx.strokeStyle = '#111827'; ctx.stroke();
+  ctx.restore();
+}
+
+/* ---------- pieces ---------- */
+function background(ctx) {
+  const grd = ctx.createLinearGradient(0, 0, W, H);
+  grd.addColorStop(0, '#eef2ff');
+  grd.addColorStop(1, '#f5f3ff');
+  ctx.fillStyle = grd;
+  ctx.fillRect(0, 0, W, H);
+}
+
+/** The six requirements; `step` is the one being shown (1–6), earlier ones are ticked. */
+function requirementBar(ctx, step) {
+  const { x, y, w, h } = L.bar;
+  const gap = 12, cw = (w - gap * (STEPS.length - 1)) / STEPS.length;
+  ctx.save();
+  ctx.textBaseline = 'middle';
+  STEPS.forEach((label, i) => {
+    const n = i + 1, cx = x + i * (cw + gap);
+    const state = n < step ? 'done' : n === step ? 'now' : 'todo';
+    ctx.save();
+    if (state === 'now') { ctx.shadowColor = 'rgba(79,70,229,.35)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 4; }
+    rr(ctx, cx, y, cw, h, 14);
+    ctx.fillStyle = state === 'now' ? INDIGO : state === 'done' ? '#ecfdf5' : '#ffffff';
+    ctx.fill();
+    ctx.restore();
+    if (state !== 'now') { rr(ctx, cx, y, cw, h, 14); ctx.lineWidth = 1.5; ctx.strokeStyle = state === 'done' ? '#a7f3d0' : '#e2e8f0'; ctx.stroke(); }
+    // Number or tick.
+    const r = 15, bx = cx + 18 + r, by = y + h / 2;
+    ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2);
+    ctx.fillStyle = state === 'now' ? '#ffffff' : state === 'done' ? '#10b981' : '#e2e8f0';
+    ctx.fill();
+    if (state === 'done') {
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3.2;
+      ctx.beginPath(); ctx.moveTo(bx - 7, by); ctx.lineTo(bx - 2, by + 5); ctx.lineTo(bx + 7, by - 5); ctx.stroke();
+    } else {
+      ctx.fillStyle = state === 'now' ? INDIGO : '#64748b';
+      ctx.font = `800 16px ${FONT}`; ctx.textAlign = 'center';
+      ctx.fillText(String(n), bx, by + 1);
+    }
+    ctx.textAlign = 'left';
+    ctx.fillStyle = state === 'now' ? '#ffffff' : state === 'done' ? '#065f46' : '#64748b';
+    ctx.font = `${state === 'now' ? 700 : 600} 19px ${FONT}`;
+    ctx.fillText(label, bx + r + 12, by + 1);
+  });
+  ctx.restore();
+}
+
+function framed(ctx, key, r, radius) {
+  ctx.save();
+  ctx.shadowColor = 'rgba(30, 27, 75, .18)'; ctx.shadowBlur = 36; ctx.shadowOffsetY = 12;
+  rr(ctx, r.x, r.y, r.w, r.h, radius);
+  ctx.fillStyle = '#ffffff'; ctx.fill();
+  ctx.restore();
+  ctx.save();
+  rr(ctx, r.x, r.y, r.w, r.h, radius);
+  ctx.clip();
+  const im = imgs[key];
+  if (im) ctx.drawImage(im, r.x, r.y, r.w, r.h);
+  ctx.restore();
+}
+
+function frameBorder(ctx, r, radius) {
+  rr(ctx, r.x, r.y, r.w, r.h, radius);
+  ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.5; ctx.stroke();
+}
+
+function caption(ctx, text, alpha) {
+  if (!text || alpha <= 0) return;
+  const r = L.cap;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  let size = 30;
+  ctx.font = `600 ${size}px ${FONT}`;
+  let lines = wrap(ctx, text, r.w - 64);
+  if (lines.length > 2) { size = 26; ctx.font = `600 ${size}px ${FONT}`; lines = wrap(ctx, text, r.w - 64); }
+  const lh = size * 1.3;
+  const boxH = Math.min(r.h, lines.length * lh + 34);
+  const by = r.y + (r.h - boxH) / 2;
+  ctx.shadowColor = 'rgba(15,23,42,.18)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 6;
+  rr(ctx, r.x, by, r.w, boxH, 16);
+  ctx.fillStyle = 'rgba(15, 23, 42, .93)'; ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.fillStyle = '#ffffff';
+  ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+  lines.forEach((l, i) => ctx.fillText(l, r.x + 32, by + 17 + lh * (i + 0.5)));
+  ctx.restore();
+}
+
+function highlight(ctx, s, t) {
+  if (!s.highlight) return;
+  const local = t - s.start;
+  const a = clamp((local - 0.35) / 0.3) * clamp((s.dur - local - 0.1) / 0.25);
+  if (a <= 0) return;
+  const b = s.highlight;
+  ctx.save();
+  ctx.globalAlpha = a;
+  ctx.shadowColor = 'rgba(79, 70, 229, .55)'; ctx.shadowBlur = 18;
+  ctx.lineWidth = 4; ctx.strokeStyle = INDIGO;
+  rr(ctx, b.x - 6, b.y - 6, b.w + 12, b.h + 12, 12);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/* ---------- scenes ---------- */
+function appScene(ctx, s, t, prev) {
+  ctx.globalAlpha = 1;
+  background(ctx);
+  requirementBar(ctx, s.step ?? 0);
+  const k = prev && !s.cut ? ease(clamp((t - s.start) / FADE)) : 1;
+  // Left card.
+  if (prev && prev.left !== s.left && k < 1) { framed(ctx, prev.left, L.left, 18); ctx.globalAlpha = k; }
+  framed(ctx, s.left, L.left, 18);
+  ctx.globalAlpha = 1;
+  frameBorder(ctx, L.left, 18);
+  // Panel.
+  if (prev && prev.panel !== s.panel && k < 1) { framed(ctx, prev.panel, L.panel, 16); ctx.globalAlpha = k; }
+  framed(ctx, s.panel, L.panel, 16);
+  ctx.globalAlpha = 1;
+  frameBorder(ctx, L.panel, 16);
+  highlight(ctx, s, t);
+  if (prev && prev.caption !== s.caption && k < 1) { caption(ctx, prev.caption, 1 - k); caption(ctx, s.caption, k); }
+  else caption(ctx, s.caption, 1);
+}
+
+function fullScene(ctx, s) {
+  ctx.globalAlpha = 1;
+  const im = imgs[s.full];
+  if (im) ctx.drawImage(im, 0, 0, W, H);
+  else { ctx.fillStyle = '#312e81'; ctx.fillRect(0, 0, W, H); }
+}
+
+function segmentAt(t) {
+  const segs = T.segments;
+  for (let i = 0; i < segs.length; i++) if (t < segs[i].start + segs[i].dur) return i;
+  return segs.length - 1;
+}
+
+function renderScene(ctx, s, t, prevApp) {
+  if (s.kind === 'app') appScene(ctx, s, t, prevApp);
+  else fullScene(ctx, s);
+}
+
+function render(t) {
+  const segs = T.segments;
+  const i = segmentAt(t);
+  const s = segs[i];
+  const prev = i > 0 ? segs[i - 1] : null;
+  const local = t - s.start;
+  const kindChange = prev && (prev.kind !== s.kind || (s.kind === 'full' && prev.full !== s.full));
+  if (kindChange && local < 0.45) {
+    const k = ease(local / 0.45);
+    const a = scratch[0].getContext('2d'), b = scratch[1].getContext('2d');
+    renderScene(a, prev, prev.start + prev.dur - 0.001, null);
+    renderScene(b, s, t, null);
+    g.globalAlpha = 1; g.drawImage(scratch[0], 0, 0);
+    g.globalAlpha = k; g.drawImage(scratch[1], 0, 0);
+    g.globalAlpha = 1;
+  } else {
+    renderScene(g, s, t, prev && prev.kind === 'app' && s.kind === 'app' ? prev : null);
+  }
+  if (s.kind === 'app') {
+    const ca = prev && prev.kind !== 'app' ? clamp(local / 0.45) : 1;
+    const next = segs[i + 1];
+    const out = next && next.kind !== 'app' ? clamp((s.dur - local) / 0.3) : 1;
+    drawCursor(g, t, ca * out);
+  }
+}
+
+window.renderFrames = (first, count, fps, quality) => {
+  const out = [];
+  for (let n = first; n < first + count; n++) {
+    render(n / fps);
+    out.push(canvas.toDataURL('image/jpeg', quality).slice(23));
+  }
+  return out;
+};
+</script>
+</body>
+</html>

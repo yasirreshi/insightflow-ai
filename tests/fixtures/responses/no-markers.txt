@@ -1,0 +1,8 @@
+## Key findings
+- Retrieval accuracy improved from 61% to 87%.
+
+## Takeaways
+- Build the evaluation set first.
+
+## Strengths
+- Honest reporting of failures.

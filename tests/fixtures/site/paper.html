@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Sparse Mixture Adapters for Low-Resource Translation</title>
+<meta name="citation_title" content="Sparse Mixture Adapters for Low-Resource Translation">
+<meta name="citation_author" content="Amara Nwosu">
+<meta name="citation_author" content="Kenji Watanabe">
+<meta name="citation_author" content="Lucía Fernández">
+<meta name="citation_publication_date" content="2026/05/02">
+<meta name="citation_journal_title" content="Example Proceedings on Language Technology">
+</head>
+<body><div class="ltx_page_main"><article class="ltx_document">
+<h1 class="ltx_title">Sparse Mixture Adapters for Low-Resource Translation</h1>
+<div class="ltx_abstract"><h6>Abstract</h6><p>We propose Sparse Mixture Adapters (SMA), a parameter-efficient method that routes each token to two of eight small adapter experts. On six low-resource language pairs, SMA improves BLEU by 2.3 points on average over standard adapters while training 1.8% of the parameters of full fine-tuning.</p></div>
+<section><h2>1 Introduction</h2><p>Low-resource translation suffers from limited parallel data. Full fine-tuning of large multilingual models overfits quickly, while single adapters lack capacity to capture diverse language phenomena. We hypothesise that sparse routing over several small adapters gives capacity where needed without overfitting.</p></section>
+<section><h2>2 Method</h2><p>Each transformer layer receives eight bottleneck adapters of dimension 64. A learned router selects the top two adapters per token. We add a load-balancing loss with weight 0.01.</p>
+<figure class="ltx_figure"><figcaption>Figure 2: Router selects two of eight adapters per token.</figcaption></figure></section>
+<section><h2>3 Experiments</h2><p>We evaluate on six language pairs from a public benchmark with between 8,000 and 60,000 training sentences. Baselines are full fine-tuning, LoRA, and single adapters.</p>
+<table class="ltx_tabular"><caption>Table 1: BLEU on six pairs (average)</caption><tr><th>Method</th><th>Avg BLEU</th><th>Trainable params</th></tr><tr><td>Full fine-tuning</td><td>21.4</td><td>100%</td></tr><tr><td>Single adapter</td><td>21.9</td><td>1.2%</td></tr><tr><td>SMA (ours)</td><td>24.2</td><td>1.8%</td></tr></table></section>
+<section><h2>4 Limitations</h2><p>We only evaluate on six pairs and do not test languages with non-Latin scripts.</p></section>
+<section class="ltx_bibliography"><h2>References</h2><ul>
+<li class="ltx_bibitem">Houlsby, N. et al. Parameter-Efficient Transfer Learning for NLP. ICML 2019.</li>
+<li class="ltx_bibitem">Shazeer, N. et al. Outrageously Large Neural Networks: The Sparsely-Gated Mixture-of-Experts Layer. ICLR 2017.</li>
+<li class="ltx_bibitem">Hu, E. et al. LoRA: Low-Rank Adaptation of Large Language Models. ICLR 2022.</li>
+</ul></section>
+</article></div></body></html>
