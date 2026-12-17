@@ -101,7 +101,7 @@ The Session 2 video walks through the assignment one requirement at a time, in t
 
 By default the video uses the same two models as the benchmark, Gemini 3.6 Flash and Gemini 3.5 Flash-Lite, both on the free tier (DECISIONS.md, D-36 and D-37).
 
-**The current recording** (16 Dec 2026, 2:36) uses **Gemini 3.5 Flash-Lite** for chapters 1 to 5 and **Gemini 3.8 Flash** for chapter 6: `DEMO_FIRST_MODEL=gemini-3.5-flash-lite DEMO_SECOND_MODEL=gemini-3.8-flash npm run demo:api`. The benchmark had used up Gemini 3.6 Flash's free daily quota (20 requests), so a recording with the defaults would have had to wait until the next day. The results chapter shows the benchmark on 3.6 Flash and Flash-Lite. Some requests were refused as busy (503) during the recording and started again; `s2-recording.json` and `s2-youtube.md` list the restarts.
+**The current recording** (17 Dec 2026 UTC, 2:36) uses the defaults: **Gemini 3.6 Flash** for chapters 1 to 5 and **Gemini 3.5 Flash-Lite** for chapter 6, the same two models as the benchmark in the results chapter (`npm run demo:api`). No request was refused, so nothing was restarted. Gemini 3.6 Flash waited 75 s, 95 s and 106 s for its first token (the free tier queues requests); the video shortens these waits, and the captions give the real times. `s2-recording.json` has each run's status line and metrics.
 
 Recording needs a Gemini key (free from [Google AI Studio](https://aistudio.google.com/apikey)):
 
@@ -133,7 +133,7 @@ Only `s2-youtube.md` and this README are committed; the video and the other gene
 
 What is shown as it happened, and what is not:
 - **The retry.** A real model rarely fails on demand, so the retry is triggered with the panel's **Test the retry** switch (DECISIONS.md, D-39): it removes one section from the model's real first reply before validation. The video says so on screen. The validation error, the retry message and the model's second reply are real, and the switch is available to anyone using the extension.
-- **Streaming** is shown in real time when it takes a few seconds. A stream shorter than 3.5 s (Flash-Lite often streams a short reply in under a second) is shown slowed down so it can be seen arriving, and one longer than the chapter allows is sped up; either way the caption gives the real duration and the factor. A wait for the first token longer than about 2 seconds is shortened, and the caption gives the real wait.
+- **Streaming** is shown in real time when it takes a few seconds. A stream shorter than 3.5 s (both models stream a Quick summary in one or two seconds once it starts) is shown slowed down so it can be seen arriving, and one longer than the chapter allows is sped up; either way the caption gives the real duration and the factor, and the character count of the complete reply. A wait for the first token longer than about 2 seconds is shortened, and the caption gives the real wait.
 - **Costs** are shown at paid-tier list prices; on a free-tier key nothing is billed.
 - As in Session 1, the article is the synthetic test page, and the window frame, cursor and captions are drawn when the frames are composed.
 

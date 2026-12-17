@@ -183,8 +183,10 @@ test('record the Session 2 API demo video', async () => {
           await panel.waitForTimeout(250);
           continue;
         }
-        const raw = ((await panel.getByTestId('live-raw').textContent().catch(() => '')) ?? '').replace(/▌$/, '');
         await scrollTo(live);
+        // Read the text just before the screenshot, so the magnifier and the panel are as close as
+        // possible (a chunk can still arrive while the screenshot is taken).
+        const raw = ((await panel.getByTestId('live-raw').textContent().catch(() => '')) ?? '').replace(/▌$/, '');
         const t = (Date.now() - t0) / 1000;
         frames.push({ key: await snap(`${prefix}-${i}`), t, status: s, raw, attempt, phase });
         if (phase === 'wait') await panel.waitForTimeout(100); // while streaming, capture as fast as screenshots allow
@@ -216,12 +218,13 @@ test('record the Session 2 API demo video', async () => {
     /**
      * Timeline segments for one attempt's frames: the wait for the first token (shortened to
      * WAIT_SHOWN_S when longer), then the stream in real time, or slowed to MIN_STREAM_S / sped up to
-     * `maxStream` seconds, which the caption says.
+     * `maxStream` seconds, which the caption says. `finalText` is the complete reply: the caption
+     * counts its characters, because the last frame is usually taken just before the last chunk.
      */
     const streamSegs = async (
       frames: Frame[],
       endT: number,
-      o: { step: number; maxStream: number; kicker: string; title: string; model: string; waitCaption: (s: number) => string; streamCaption: (chars: number, s: number, speed: number) => string; waitLeft?: string },
+      o: { step: number; maxStream: number; kicker: string; title: string; model: string; waitCaption: (s: number) => string; streamCaption: (chars: number, s: number, speed: number) => string; waitLeft?: string; finalText?: string },
     ) => {
       const waits = frames.filter((f) => f.phase === 'wait');
       const streams = frames.filter((f) => f.phase === 'stream');
@@ -234,7 +237,7 @@ test('record the Session 2 API demo video', async () => {
       const real = streams.map((f, i) => (i + 1 < streams.length ? streams[i + 1]!.t : endT) - f.t);
       const total = real.reduce((a, b) => a + b, 0);
       const speed = total > o.maxStream ? total / o.maxStream : total > 0 && total < MIN_STREAM_S ? total / MIN_STREAM_S : 1;
-      const chars = Array.from(streams[streams.length - 1]?.raw ?? '').length;
+      const chars = Array.from(o.finalText ?? streams[streams.length - 1]?.raw ?? '').length;
       let prev = '';
       for (const [i, f] of streams.entries()) {
         const left = await card(`${f.key}-left`, magnifier({ kicker: o.kicker, title: o.title, model: o.model, text: f.raw, prev, seconds: f.t - firstStreamT }));
@@ -290,7 +293,9 @@ test('record the Session 2 API demo video', async () => {
     const first = await runLive('first', () => quick.click());
     await expect(status).toContainText('Valid JSON', { timeout: 60_000 });
     await dismissToasts();
+    const firstRaw = await finalRaw();
     const firstStream = await streamSegs(first.frames, first.seconds, {
+      finalText: firstRaw,
       step: 2,
       maxStream: MAX_STREAM_S.first,
       kicker: '2 · Streaming',
@@ -300,7 +305,6 @@ test('record the Session 2 API demo video', async () => {
       streamCaption: (chars, s, speed) => `The reply appears while it arrives: ${chars.toLocaleString('en-US')} characters in ${s.toFixed(1)} s, ${speedNote(speed)}.`,
     });
     await scrollTo(live);
-    const firstRaw = await finalRaw();
     const firstDone = await snap('first-done');
     runs.push({ scene: 'first-quick', model: FIRST_MODEL, status: (await status.textContent()) ?? '', metrics: await metricsText(), restarts: first.restarts, ...firstStream });
     app({
@@ -377,7 +381,9 @@ test('record the Session 2 API demo video', async () => {
       model: FIRST_MODEL,
       waitLeft: retrySetup,
       waitCaption: (s) => `Reply 1: waiting for the first token (${s.toFixed(1)} s${shortened(s)}).`,
-      streamCaption: (chars, s, speed) => `Reply 1 streams in (${chars.toLocaleString('en-US')} characters in ${s.toFixed(1)} s, ${speedNote(speed)}).`,
+      // No character count here: the panel keeps reply 1 only as changed by "Test the retry", so its
+      // complete length is not on screen (the magnifier shows the live count).
+      streamCaption: (_chars, s, speed) => `Reply 1 streams in (${s.toFixed(1)} s, ${speedNote(speed)}).`,
     });
     // The moment of failure: hold the panel's frame showing reply 1's problem and the retry message.
     const failFrame = a2.find((f) => f.phase === 'wait') ?? a2[0];
@@ -387,6 +393,7 @@ test('record the Session 2 API demo video', async () => {
     }
     const r2frames = a2.filter((f) => f !== failFrame);
     const r2 = await streamSegs(r2frames, retry.seconds, {
+      finalText: await finalRaw(),
       step: 5,
       maxStream: MAX_STREAM_S.retry,
       kicker: '5 · Retry once',
@@ -415,6 +422,7 @@ test('record the Session 2 API demo video', async () => {
     await expect(status).toContainText('Valid JSON', { timeout: 60_000 });
     await dismissToasts();
     const secondStream = await streamSegs(second.frames, second.seconds, {
+      finalText: await finalRaw(),
       step: 6,
       maxStream: MAX_STREAM_S.second,
       kicker: '6 · Second model',
