@@ -126,7 +126,7 @@ It writes these files to this folder:
 | `s2-api-demo.mp4` | The video (2:36), 1920 × 1080, 30 fps, H.264, no audio. |
 | `s2-thumbnail.png` | A 1280 × 720 thumbnail. |
 | `s2-chapters.txt` | Chapter timestamps (each at least 10 s, as YouTube requires). |
-| `s2-youtube.md` | Title and description for YouTube, with the chapters filled in. Add your repository URL. |
+| `s2-youtube.md` | Title and description for YouTube, with the chapters and the repository link filled in. |
 | `s2-recording.json` | Length, captions, and the status and metrics line of each live run in the video. |
 
 Only `s2-youtube.md` and this README are committed; the video and the other generated files are git-ignored, because they can be made again with the commands above (and the video goes to YouTube).

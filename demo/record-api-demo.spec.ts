@@ -864,6 +864,6 @@ Recorded from the extension with live Gemini API calls on the free tier, so noth
 Chapters:
 ${chapters}
 
-Code and results table: <add your repository URL>
+Code and results table: https://github.com/yasirreshi/insightflow-ai
 `;
 }

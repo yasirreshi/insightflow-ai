@@ -29,4 +29,4 @@ Chapters:
 1:51 6. A second model: Gemini 3.5 Flash-Lite
 2:13 Results: the baseline task set on two models
 
-Code and results table: <add your repository URL>
+Code and results table: https://github.com/yasirreshi/insightflow-ai
