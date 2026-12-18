@@ -846,7 +846,7 @@ Video: s2-api-demo.mp4 (${length}) · Thumbnail: s2-thumbnail.png
 
 ## Title
 
-InsightFlow AI (Session 2): Gemini Flash in a Chrome extension — streaming, schema-validated JSON, one retry
+InsightFlow AI: Gemini Flash in Chrome - streaming, schema-validated JSON, one retry
 
 ## Description
 

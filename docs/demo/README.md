@@ -101,7 +101,7 @@ The Session 2 video walks through the assignment one requirement at a time, in t
 
 By default the video uses the same two models as the benchmark, Gemini 3.6 Flash and Gemini 3.5 Flash-Lite, both on the free tier (DECISIONS.md, D-36 and D-37).
 
-**The current recording** (17 Dec 2026 UTC, 2:36) uses the defaults: **Gemini 3.6 Flash** for chapters 1 to 5 and **Gemini 3.5 Flash-Lite** for chapter 6, the same two models as the benchmark in the results chapter (`npm run demo:api`). No request was refused, so nothing was restarted. Gemini 3.6 Flash waited 75 s, 95 s and 106 s for its first token (the free tier queues requests); the video shortens these waits, and the captions give the real times. `s2-recording.json` has each run's status line and metrics.
+**The current recording** (17 Dec 2026 UTC, 2:36; [on YouTube](https://youtu.be/qkFajeglx8Q)) uses the defaults: **Gemini 3.6 Flash** for chapters 1 to 5 and **Gemini 3.5 Flash-Lite** for chapter 6, the same two models as the benchmark in the results chapter (`npm run demo:api`). No request was refused, so nothing was restarted. Gemini 3.6 Flash waited 75 s, 95 s and 106 s for its first token (the free tier queues requests); the video shortens these waits, and the captions give the real times. `s2-recording.json` has each run's status line and metrics.
 
 Recording needs a Gemini key (free from [Google AI Studio](https://aistudio.google.com/apikey)):
 

@@ -1,10 +1,10 @@
 # YouTube upload text (Session 2 demo)
 
-Video: s2-api-demo.mp4 (2:36) · Thumbnail: s2-thumbnail.png
+Video: s2-api-demo.mp4 (2:36) · Thumbnail: s2-thumbnail.png · On YouTube: https://youtu.be/qkFajeglx8Q
 
 ## Title
 
-InsightFlow AI (Session 2): Gemini Flash in a Chrome extension — streaming, schema-validated JSON, one retry
+InsightFlow AI: Gemini Flash in Chrome - streaming, schema-validated JSON, one retry
 
 ## Description
 

@@ -13,7 +13,7 @@ There is no server and no account: everything runs and is stored in your browser
 
 **Session 2 at a glance**
 - **Results table:** [RESULTS.md](RESULTS.md): success, valid-JSON rate, latency and cost on two Gemini models ([summary below](#results)).
-- **Demo video (2:36):** on YouTube (the link is shared on the LMS). It shows each requirement in the real extension with live API calls. The video file is not in this repository; [docs/demo/](docs/demo/README.md) explains how it was recorded.
+- **Demo video (2:36):** [youtu.be/qkFajeglx8Q](https://youtu.be/qkFajeglx8Q). It shows each requirement in the real extension with live API calls. The video file is not in this repository; [docs/demo/](docs/demo/README.md) explains how it was recorded.
 - **Where each requirement is in the code:** [the table below](#the-assignment-requirement-by-requirement).
 
 ## Quick start
@@ -64,7 +64,7 @@ flowchart LR
 | Validate every reply | `JSON.parse`, the full schema, then rules the APIs cannot enforce (X's weighted 280 characters, LinkedIn's 3,000, Mermaid rules, item counts): [validate.ts](src/core/llm/validate.ts) | The pipeline row under each reply: **Stream → Valid JSON → Schema → Import**, and the *Validation* list. |
 | On failure, retry once and include the error message | [runner.ts](src/core/llm/runner.ts): the retry sends the prompt, the invalid reply and the exact problems | Tick **Test the retry** before a run: one section is removed from the model's first reply, *Schema* fails, and the panel shows the message sent back and the model's second reply. |
 | Baseline task set on two models: success, valid-JSON rate, latency, cost | [bench/](bench/) runs the 10 baseline tasks through the same code path → **[RESULTS.md](RESULTS.md)** | `npm run bench -- --free-tier` ([how to reproduce](#reproduce-the-results-table)). |
-| A short video | Recorded from the extension with live Gemini API calls by `npm run demo:api`: 2:36, one chapter per row of this table, Gemini 3.6 Flash in chapters 1–5 and Gemini 3.5 Flash-Lite in chapter 6 | On YouTube (link on the LMS). Title, description and chapters: [docs/demo/s2-youtube.md](docs/demo/s2-youtube.md); how it was recorded: [docs/demo/](docs/demo/README.md). |
+| A short video | Recorded from the extension with live Gemini API calls by `npm run demo:api`: 2:36, one chapter per row of this table, Gemini 3.6 Flash in chapters 1–5 and Gemini 3.5 Flash-Lite in chapter 6 | [On YouTube](https://youtu.be/qkFajeglx8Q). Title, description and chapters: [docs/demo/s2-youtube.md](docs/demo/s2-youtube.md); how it was recorded: [docs/demo/](docs/demo/README.md). |
 
 ### Results
 
